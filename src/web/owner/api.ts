@@ -1,7 +1,3 @@
-// Browser side of the owner API. The session is the hc_owner cookie that the
-// broker sets on sign-in: this module never reads, stores or puts a token in a
-// URL. Secrets typed into forms are passed straight to the request and dropped.
-
 import type { ProxmoxRequest } from "./proxmox";
 
 // A setup request (see setup-request.tsx): the validated fields and, for an
@@ -166,6 +162,18 @@ export interface DecideResult {
   grant?: unknown;
 }
 
+const TAB_PROOF = "homectl-owner-tab";
+
+export function setOwnerTabProof(proof?: string) {
+  if (proof) sessionStorage.setItem(TAB_PROOF, proof);
+  else sessionStorage.removeItem(TAB_PROOF);
+}
+
+function ownerHeaders(): Record<string, string> {
+  const proof = sessionStorage.getItem(TAB_PROOF);
+  return { "x-homectl-tab": proof ?? "" };
+}
+
 export async function ownerCall<T>(
   path: string,
   body: Record<string, unknown> = {},
@@ -174,7 +182,7 @@ export async function ownerCall<T>(
     method: "POST",
     credentials: "same-origin",
     cache: "no-store",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...ownerHeaders() },
     body: JSON.stringify(body),
   });
   return readResponse<T>(response);
@@ -182,6 +190,7 @@ export async function ownerCall<T>(
 
 export async function ownerRead<T>(path: string): Promise<T> {
   const response = await fetch(path, {
+    headers: ownerHeaders(),
     credentials: "same-origin",
     cache: "no-store",
   });

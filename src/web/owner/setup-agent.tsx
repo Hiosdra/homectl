@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { type ClientView, type PendingOperation, ownerCall } from "./api";
 import { CopyButton } from "./copy";
-import { listMachines } from "./machine-api";
+import { assistantAccessOptions } from "./agent-form";
 import {
   AGENT_KINDS,
   AGENT_PROMPT,
@@ -45,12 +45,12 @@ export function AgentSetupPage({
     let current = true;
     Promise.all([
       ownerCall<ClientView[]>("/v1/owner/clients/list"),
-      listMachines(),
+      assistantAccessOptions(),
     ])
       .then(([list, inventory]) => {
         if (!current) return;
         setClients(list);
-        setMachines(inventory.machines.map((machine) => machine.name));
+        setMachines(inventory.hosts);
       })
       .catch(onError);
     return () => {
@@ -59,7 +59,7 @@ export function AgentSetupPage({
   }, [onError]);
 
   const choice = AGENT_KINDS.find((entry) => entry.kind === kind);
-  const command = connectCommandFor(kind, clients ?? [], machines ?? []);
+  const command = connectCommandFor(kind, clients ?? []);
   const waiting = operations.length;
   const done = status.completed;
 

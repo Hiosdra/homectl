@@ -202,7 +202,7 @@ async function pass(
     });
     expect((await statusOf(scan.id)).state).toBe("succeeded");
 
-    // 2. Add a machine: the card asks for the typed fingerprint and the password.
+    // 2. Add a machine: the card asks for the typed fingerprint.
     const add = await agentCall("/v1/setup/request/enroll", {
       name: machine,
       address: addAddress,
@@ -228,7 +228,6 @@ async function pass(
       page.getByText("That is not the fingerprint the machine presented."),
     ).toBeVisible();
     await typed.fill(FP);
-    await page.getByLabel("Owner password").fill(PASSWORD);
     await expect(approve).toBeEnabled();
     await shot(page, tag, "03-add-typed");
     await approve.click();
@@ -239,7 +238,7 @@ async function pass(
     const inventory = await readFile(inventoryPath, "utf8");
     expect(inventory).toContain(`${machine}:`);
 
-    // 3. Permission setting: the password, no fingerprint.
+    // 3. Permission setting: use the signed-in session.
     const preset = await agentCall("/v1/setup/request/preset", {
       preset: "delegated",
     });
@@ -251,11 +250,10 @@ async function pass(
     await expect(
       page.getByText("Changes permissions", { exact: true }).first(),
     ).toBeVisible();
-    await expect(page.getByLabel("Owner password")).toBeVisible();
+    await expect(page.getByLabel("Owner password")).toHaveCount(0);
     await expect(
       page.getByLabel("Type the fingerprint to confirm"),
     ).toHaveCount(0);
-    await page.getByLabel("Owner password").fill(PASSWORD);
     await shot(page, tag, "04-preset-card");
     await page.getByRole("button", { name: "Approve once" }).click();
     await expect(page.getByText(/Approved/).first()).toBeVisible({
@@ -309,7 +307,6 @@ async function pass(
     ).toHaveCount(1, { timeout: 15_000 });
     await openRequest(page, "Connect the AI helper");
     await expect(reviewerKey).toHaveValue("");
-    await page.getByLabel("Owner password").fill(PASSWORD);
     await noHorizontalScroll(page);
     await approve.click();
     expect((await statusOf(helper.id)).state).toBe("succeeded");

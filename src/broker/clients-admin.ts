@@ -6,14 +6,16 @@ import {
   clientView,
   generateToken,
   tokenDigest,
+  validateClientHosts,
   validateClientInput,
+  validateClientScopes,
 } from "../control/clients";
 import { withFileLock } from "../control/file-lock";
-import type { ClientRecord, ClientView } from "../control/types";
+import type { ClientRecord, ClientView, Scope } from "../control/types";
 import { HomectlError } from "../types";
 import type { InventoryPort } from "./types";
 
-export const AGENT_DEFAULT_SCOPES = [
+export const AGENT_DEFAULT_SCOPES: readonly Scope[] = [
   "status:read",
   "inspect:read",
   "plan:create",
@@ -34,21 +36,27 @@ export class ClientAdmin {
     return Object.values(await this.registry.load()).map(clientView);
   }
 
+  async accessOptions(): Promise<{
+    hosts: string[];
+    scopes: readonly Scope[];
+  }> {
+    return {
+      hosts: (await this.inventory.hosts()).slice().sort(),
+      scopes: AGENT_DEFAULT_SCOPES,
+    };
+  }
+
   async create(
     input: Record<string, unknown>,
   ): Promise<{ client: ClientView; token: string }> {
-    const parsed = validateClientInput({
-      scopes: AGENT_DEFAULT_SCOPES,
-      ...input,
-    });
-    const known = new Set(await this.inventory.hosts());
-    const unknown = parsed.hosts.filter((h) => !known.has(h));
-    if (unknown.length)
-      throw new HomectlError(
-        2,
-        `Unknown inventory host(s): ${unknown.join(", ")}`,
-      );
     return withFileLock(this.lock, "Client registry", async () => {
+      const { hosts } = await this.accessOptions();
+      const parsed = validateClientInput({
+        scopes: AGENT_DEFAULT_SCOPES,
+        ...input,
+        hosts: input.hosts === undefined ? hosts : input.hosts,
+      });
+      this.checkHosts(parsed.hosts, hosts);
       const clients = await this.registry.load();
       if (Object.hasOwn(clients, parsed.id))
         throw new HomectlError(2, "Client id already exists");
@@ -62,6 +70,55 @@ export class ClientAdmin {
       await this.registry.save(clients);
       return { client: clientView(record), token };
     });
+  }
+
+  async updateAccess(
+    id: string,
+    input: { hosts?: unknown; scopes?: unknown },
+  ): Promise<ClientView> {
+    const hosts =
+      input.hosts === undefined ? undefined : validateClientHosts(input.hosts);
+    const scopes =
+      input.scopes === undefined
+        ? undefined
+        : validateClientScopes(input.scopes);
+    if (hosts === undefined && scopes === undefined)
+      throw new HomectlError(2, "Specify hosts or scopes to change");
+    if (scopes?.some((scope) => !AGENT_DEFAULT_SCOPES.includes(scope)))
+      throw new HomectlError(
+        2,
+        "Scope cannot be changed through assistant access",
+      );
+
+    return withFileLock(this.lock, "Client registry", async () => {
+      const clients = await this.registry.load();
+      const record = Object.hasOwn(clients, id) ? clients[id] : undefined;
+      if (!record || record.revokedAt !== undefined)
+        throw new HomectlError(2, "Unknown or revoked client");
+      if (hosts !== undefined) {
+        this.checkHosts(hosts, await this.inventory.hosts());
+        record.hosts = hosts;
+      }
+      if (scopes !== undefined) {
+        record.scopes = [
+          ...scopes,
+          ...record.scopes.filter(
+            (scope) => !AGENT_DEFAULT_SCOPES.includes(scope),
+          ),
+        ];
+      }
+      await this.registry.save(clients);
+      return clientView(record);
+    });
+  }
+
+  private checkHosts(hosts: string[], known: string[]) {
+    const unknown = hosts.filter((host) => !known.includes(host));
+    if (unknown.length)
+      throw new HomectlError(
+        2,
+        `Unknown inventory host(s): ${unknown.join(", ")}`,
+      );
   }
 
   // Rotation: same identity and grants, new token; the old one stops working.

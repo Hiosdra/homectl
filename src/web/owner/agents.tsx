@@ -1,16 +1,18 @@
-// Assistants (the broker's clients): what each one may do, on which machines, and
-// the owner's three changes: a new key, removing access, and adding one. A key is
-// shown once, when it is created or replaced; it is kept only in this component's
-// state and dropped when the owner dismisses it or leaves the screen.
 import { useEffect, useState } from "react";
 import { type ClientView, describeError, ownerCall } from "./api";
-import { AddAssistant, type Issued, NewKey } from "./agent-form";
+import {
+  type AccessOptions,
+  AddAssistant,
+  assistantAccessOptions,
+  type Issued,
+  NewKey,
+} from "./agent-form";
+import { EditAssistantAccess } from "./assistant-access";
 import { sharedNameIds } from "./assistant-labels";
-import { listMachines } from "./machine-api";
 import { displayName } from "./plain-words";
 import { SetupLink } from "./setup-checklist";
 import { relativeTime, toEpoch } from "./time";
-import { Badge, Dialog, Notice, PasswordStep } from "./ui";
+import { Badge, Dialog, Notice } from "./ui";
 
 // What an assistant may do, in one plain sentence, from the scopes the broker
 // stores. The scope names stay under Details; the owner reads the sentence.
@@ -32,15 +34,19 @@ export function AgentsScreen({
   const [issued, setIssued] = useState<Issued | undefined>();
   const [busy, setBusy] = useState(false);
   // The machines in the inventory. Until they are read, the form waits.
-  const [machines, setMachines] = useState<string[] | undefined>();
+  const [accessOptions, setAccessOptions] = useState<AccessOptions>();
 
   useEffect(() => {
     let current = true;
-    listMachines()
-      .then((data) => {
-        if (current) setMachines(data.machines.map((machine) => machine.name));
+    assistantAccessOptions()
+      .then((options) => {
+        if (current) setAccessOptions(options);
       })
-      .catch(onError);
+      .catch((failure) => {
+        if (!current) return;
+        onError(failure);
+        setError(describeError(failure));
+      });
     return () => {
       current = false;
     };
@@ -115,7 +121,10 @@ export function AgentsScreen({
               client={client}
               showId={shared.has(client.id)}
               busy={busy}
+              accessOptions={accessOptions}
               onRotated={setIssued}
+              onChanged={load}
+              onError={onError}
               onRun={run}
             />
           ))}
@@ -131,17 +140,14 @@ export function AgentsScreen({
           </div>
         ) : null}
       </div>
-      {machines !== undefined && machines.length === 0 ? (
-        // No SSH machine yet: say so, and point at the step. The form stays for
-        // machines that are not SSH ones (the machine box then takes typed names).
+      {accessOptions?.hosts.length === 0 ? (
         <Notice>
           An assistant works on machines.{" "}
           <SetupLink step="machine">Add a machine first →</SetupLink>
         </Notice>
       ) : null}
       <AddAssistant
-        clients={clients ?? []}
-        machines={machines}
+        machines={accessOptions?.hosts}
         onCreated={(result) => {
           setIssued(result);
           void load();
@@ -154,21 +160,27 @@ export function AgentsScreen({
 
 function AssistantRow({
   client,
+  accessOptions,
   showId,
   busy,
   onRotated,
+  onChanged,
+  onError,
   onRun,
 }: {
   client: ClientView;
+  accessOptions?: AccessOptions;
   // True when another assistant has the same name: the id is then shown quietly.
   showId: boolean;
   busy: boolean;
   onRotated: (result: Issued) => void;
+  onChanged: () => Promise<void>;
+  onError: (error: unknown) => unknown;
   onRun: (work: () => Promise<void>) => Promise<void>;
 }) {
+  const [editing, setEditing] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [password, setPassword] = useState("");
   const name = client.name || displayName(client.id);
   // Names the row in a dialog title, with the id when the name is shared.
   const label = showId ? `${name} · ${client.id}` : name;
@@ -208,6 +220,13 @@ function AssistantRow({
       <div className="request-actions">
         <button
           type="button"
+          disabled={busy || accessOptions === undefined}
+          onClick={() => setEditing(true)}
+        >
+          Edit access…
+        </button>
+        <button
+          type="button"
           disabled={busy}
           onClick={() => setReplacing((open) => !open)}
         >
@@ -222,18 +241,29 @@ function AssistantRow({
           Remove access…
         </button>
       </div>
+      {editing && accessOptions ? (
+        <EditAssistantAccess
+          client={client}
+          label={label}
+          options={accessOptions}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            void onChanged();
+          }}
+          onError={onError}
+        />
+      ) : null}
       {replacing ? (
         <form
           className="stack"
           onSubmit={(event) => {
             event.preventDefault();
-            const secret = password;
-            setPassword("");
             setReplacing(false);
             void onRun(async () => {
               const result = await ownerCall<Issued>(
                 "/v1/owner/clients/rotate",
-                { id: client.id, password: secret },
+                { id: client.id },
               );
               onRotated(result);
             });
@@ -243,12 +273,7 @@ function AssistantRow({
             This makes a new key for {name}. The old key stops working at once,
             so paste the new one into {name} straight away.
           </p>
-          <PasswordStep
-            value={password}
-            onChange={setPassword}
-            hint="required to get a new key"
-          />
-          <button type="submit" className="primary" disabled={!password}>
+          <button type="submit" className="primary" disabled={busy}>
             Get a new key
           </button>
         </form>

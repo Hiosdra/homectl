@@ -57,7 +57,6 @@ export async function runRememberScenario(
       page.getByRole("button", { name: "Approve and remember…" }),
     ).toHaveCount(0);
     // Clear it with a single approval so it does not linger in the inbox.
-    await page.getByLabel("Owner password").fill(harness.password);
     await page.getByRole("button", { name: "Approve once" }).click();
     await expect(page.getByText(/Approved/).first()).toBeVisible({
       timeout: 15_000,
@@ -204,7 +203,6 @@ export async function runAttentionScenario(
     await approvalItem(page, argv)
       .getByRole("button", { name: "Details" })
       .click();
-    await page.getByLabel("Owner password").fill(harness.password);
     await page.getByRole("button", { name: "Approve once" }).click();
     await expect(page.getByText(/Approved/).first()).toBeVisible({
       timeout: 15_000,

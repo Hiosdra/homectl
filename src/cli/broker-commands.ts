@@ -2,15 +2,13 @@
 // verify, task) talk to the daemon with the agent's client token. Owner commands
 // (approvals, approve, deny, agent, owner) ask for the owner password in a
 // private terminal every time; nothing the agent can read grants approval.
-import { hostname } from "node:os";
 import { resolve } from "node:path";
-import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { callBroker, clientToken, findEndpoint } from "../broker/client";
 import { callWithWait, waitInChunks } from "../broker/long-wait";
 import type { Endpoint } from "../broker/paths";
 import { readPassword } from "../session";
-import { connectAgent, describeConnect } from "./agent-connect";
+import { agentCommand } from "./agent-command";
 import { checkLocalExecOptions, previewExec } from "./exec-local-options";
 import { paths } from "../setup";
 import { HomectlError } from "../types";
@@ -40,16 +38,6 @@ export const APPROVAL_REMOVED =
   "--approval was removed in homectl 0.3.0. Changes are approved by the owner in the panel or with `home-ctl approve <operation>`; the agent waits with `home-ctl wait <operation>`.";
 
 type Emit = (value: unknown, human?: string) => void;
-
-async function confirm(question: string): Promise<boolean> {
-  if (!process.stdin.isTTY) return false;
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    return /^y(es)?$/i.test((await rl.question(question)).trim());
-  } finally {
-    rl.close();
-  }
-}
 
 async function requireEndpoint(inventoryPath: string): Promise<Endpoint> {
   const endpoint = await findEndpoint(inventoryPath);
@@ -170,6 +158,7 @@ export async function brokerCommand(
       remember: { type: "boolean" },
       summary: { type: "string" },
       hosts: { type: "string" },
+      scopes: { type: "string" },
       name: { type: "string" },
       client: { type: "string" },
       "no-open": { type: "boolean" },
@@ -351,89 +340,10 @@ export async function brokerCommand(
     }
     case "agent": {
       const [action, id] = positionals;
+      if (v.scopes !== undefined && action !== "access")
+        throw new HomectlError(2, "--scopes applies to agent access");
       const auth = await ownerAuth(inventoryPath);
-      if (action === "list") {
-        emit(await callBroker("/v1/owner/clients/list", {}, auth));
-        return 0;
-      }
-      if (!id)
-        throw new HomectlError(
-          2,
-          "Usage: home-ctl agent connect|rotate|revoke <id>",
-        );
-      if (action === "connect") {
-        const kind = id as "codex" | "claude" | "other";
-        if (!["codex", "claude", "other"].includes(kind))
-          throw new HomectlError(
-            2,
-            "Usage: home-ctl agent connect codex|claude|other --hosts a,b [--name <id>] | home-ctl agent connect claude --client <id> --hosts a,b",
-          );
-        const onboard = await import("../broker/onboard");
-        const hosts = (v.hosts ?? "")
-          .split(",")
-          .map((h) => h.trim())
-          .filter(Boolean);
-        // Plans first; creates or rotates only after the owner says yes (cli/agent-connect.ts).
-        const result = await connectAgent(
-          {
-            list: () =>
-              callBroker<{ id: string }[]>("/v1/owner/clients/list", {}, auth),
-            create: (input) =>
-              callBroker<{ token: string }>(
-                "/v1/owner/clients/create",
-                { ...input, password: auth.password },
-                auth,
-              ),
-            rotate: (id) =>
-              callBroker<{ token: string }>(
-                "/v1/owner/clients/rotate",
-                { id, password: auth.password },
-                auth,
-              ),
-            plan: onboard.planAgentConfig,
-            apply: onboard.applyAgentConfig,
-            storeToken: onboard.storeClientToken,
-            whoami: async (token) =>
-              (
-                await callBroker<{ id: string }>(
-                  "/v1/whoami",
-                  {},
-                  { endpoint: auth.endpoint, authorization: `Bearer ${token}` },
-                )
-              ).id,
-            confirm,
-            note: (line) => console.error(line),
-            setupPrompt: onboard.setupPrompt,
-            hostName: hostname(),
-          },
-          { kind, hosts, name: v.name, client: v.client },
-        );
-        emit(result, describeConnect(result, kind));
-        return 0;
-      }
-      if (action === "rotate") {
-        const rotated = await callBroker<{ token: string }>(
-          "/v1/owner/clients/rotate",
-          { id, password: auth.password },
-          auth,
-        );
-        await (
-          await import("../broker/onboard")
-        ).storeClientToken(rotated.token);
-        emit({ id, rotated: true }, `Token for ${id} rotated.`);
-        return 0;
-      }
-      if (action === "revoke") {
-        emit(
-          await callBroker("/v1/owner/clients/revoke", { id }, auth),
-          `Agent client ${id} revoked.`,
-        );
-        return 0;
-      }
-      throw new HomectlError(
-        2,
-        "Usage: home-ctl agent connect|list|rotate|revoke",
-      );
+      return agentCommand(action, id, v, auth, emit);
     }
     case "owner":
       return ownerCommand(positionals, {

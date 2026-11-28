@@ -9,6 +9,7 @@ import {
   type PendingSecret,
   OwnerApiError,
   ownerCall,
+  setOwnerTabProof,
 } from "./api";
 import {
   AlertTracker,
@@ -64,7 +65,7 @@ import { WorkspaceJoinCard } from "./workspace-join";
 type Session =
   | { state: "checking" }
   | { state: "signed-out"; notice?: string }
-  | { state: "signed-in"; expiresAt?: number }
+  | { state: "signed-in" }
   | { state: "offline"; message: string };
 
 interface Data {
@@ -119,6 +120,7 @@ function App() {
   // A notice explains a sign-out only when a session was actually running.
   const signOut = useCallback(
     (notice?: string) => {
+      setOwnerTabProof();
       setSession((previous) => ({
         state: "signed-out",
         ...(notice && previous.state === "signed-in" ? { notice } : {}),
@@ -206,15 +208,13 @@ function App() {
     return () => clearInterval(timer);
   }, [signedIn, server, refresh]);
 
-  // The broker session lasts 15 minutes; the panel ends with it.
   useEffect(() => {
-    if (session.state !== "signed-in" || !session.expiresAt) return;
-    const timer = setTimeout(
-      () => signOut(SIGNED_OUT_NOTICE),
-      Math.max(0, session.expiresAt - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [session, signOut]);
+    if (!signedIn) return;
+    const timer = setInterval(() => {
+      void ownerCall("/v1/owner/session").catch(handle);
+    }, 5 * 60_000);
+    return () => clearInterval(timer);
+  }, [signedIn, handle]);
 
   const mode = useOwnerLive({
     enabled: signedIn,
@@ -326,8 +326,8 @@ function App() {
     return (
       <SignInScreen
         notice={session.state === "signed-out" ? session.notice : undefined}
-        onSignedIn={(expiresAt) => {
-          setSession({ state: "signed-in", expiresAt: Date.parse(expiresAt) });
+        onSignedIn={() => {
+          setSession({ state: "signed-in" });
           void refresh();
         }}
       />

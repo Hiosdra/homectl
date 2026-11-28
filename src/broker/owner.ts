@@ -102,6 +102,7 @@ export interface OwnerSession {
   surface: string;
   expiresAt: number;
   stepUpUntil?: number;
+  tabProof?: string;
 }
 
 // In-memory sessions plus failure lockout. Restarting the daemon logs the
@@ -144,12 +145,18 @@ export class OwnerSessions {
     }
   }
 
-  async login(secret: unknown, surface: string): Promise<OwnerSession> {
+  async login(
+    secret: unknown,
+    surface: string,
+    tab = false,
+  ): Promise<OwnerSession> {
     if (!(await this.check(secret)))
       throw new HomectlError(3, "Wrong owner password");
-    const session = {
+    for (const token of this.sessions.keys()) this.resolve(token);
+    const session: OwnerSession = {
       token: `hco_${randomBytes(32).toString("base64url")}`,
       surface,
+      ...(tab ? { tabProof: randomBytes(32).toString("base64url") } : {}),
       expiresAt: this.now() + OWNER_SESSION_MS,
     };
     this.sessions.set(session.token, session);
@@ -165,6 +172,15 @@ export class OwnerSessions {
       return undefined;
     }
     return session;
+  }
+
+  confirmTab(session: OwnerSession, proof: string | null): boolean {
+    if (!session.tabProof || !proof || !/^[A-Za-z0-9_-]{43}$/.test(proof))
+      return false;
+    if (!timingSafeEqual(Buffer.from(proof), Buffer.from(session.tabProof)))
+      return false;
+    session.expiresAt = this.now() + OWNER_SESSION_MS;
+    return true;
   }
 
   noteStepUp(session: OwnerSession): number {

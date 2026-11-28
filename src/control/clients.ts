@@ -98,28 +98,42 @@ export function validateClientInput(input: Record<string, unknown>): {
     hasControlCharacter(input.name)
   )
     throw invalid("Client name must be 1 to 80 printable characters");
-  if (!Array.isArray(input.scopes) || input.scopes.length === 0)
-    throw invalid("Client requires at least one scope");
+  const scopes = validateClientScopes(input.scopes);
+  const hosts = validateClientHosts(input.hosts);
+  if (scopes.length === 0) throw invalid("Client requires at least one scope");
+  if (hosts.length === 0)
+    throw invalid("Client requires at least one explicit host grant");
+  return { id: input.id, name: input.name.trim(), scopes, hosts };
+}
+
+export function validateClientScopes(input: unknown): Scope[] {
+  if (!Array.isArray(input)) throw new HomectlError(2, "Scopes must be a list");
   const scopes: Scope[] = [];
-  for (const scope of input.scopes) {
+  for (const scope of input) {
     if (!SCOPES.includes(scope as Scope) || scopes.includes(scope as Scope))
-      throw invalid("Unknown or duplicate scope");
+      throw new HomectlError(2, "Unknown or duplicate scope");
     scopes.push(scope as Scope);
   }
-  if (!Array.isArray(input.hosts) || input.hosts.length === 0)
-    throw invalid("Client requires at least one explicit host grant");
-  if (input.hosts.length > 256) throw invalid("Too many host grants");
+  return scopes;
+}
+
+export function validateClientHosts(input: unknown): string[] {
+  if (!Array.isArray(input)) throw new HomectlError(2, "Hosts must be a list");
+  if (input.length > 256) throw new HomectlError(2, "Too many host grants");
   const hosts: string[] = [];
-  for (const host of input.hosts) {
+  for (const host of input) {
     if (
       typeof host !== "string" ||
       !ID_PATTERN.test(host) ||
       hosts.includes(host)
     )
-      throw invalid("Host grants must be unique inventory host names");
+      throw new HomectlError(
+        2,
+        "Host grants must be unique inventory host names",
+      );
     hosts.push(host);
   }
-  return { id: input.id, name: input.name.trim(), scopes, hosts };
+  return hosts;
 }
 
 // File-backed registry of client identities. Only token digests are stored.

@@ -97,7 +97,7 @@ export async function runFocusScenario(harness: Harness, viewport: Viewport) {
     const approve = indexOf(inbox, "Approve");
     if (approve >= 0) expect(approve).toBeGreaterThan(sections[3] ?? 0);
 
-    // An approval that needs the password: password, then approve, then the rest.
+    // Approve, Deny and More options are reachable in that order.
     const approval = await harness.requestApproval(`focus-${viewport.name}`);
     await page.evaluate((id) => {
       location.hash = `#/approvals/${encodeURIComponent(id)}`;
@@ -108,13 +108,11 @@ export async function runFocusScenario(harness: Harness, viewport: Viewport) {
     await page.evaluate(() => document.querySelector("main")?.focus());
     const detail = await tabStops(page, 16);
     expectRingedAndVisible(detail, `${viewport.name} approval`);
-    const password = indexOf(detail, "Owner password");
-    // "Approve once" stays disabled until the password is typed, and a disabled
-    // button takes no focus, so the order is checked on the controls that do.
+    const approveOnce = indexOf(detail, "Approve once");
     const deny = indexOf(detail, "Deny");
     const more = indexOf(detail, "More options");
-    expect(password, "password is reached").toBeGreaterThanOrEqual(0);
-    expect(password).toBeLessThan(deny);
+    expect(approveOnce).toBeGreaterThanOrEqual(0);
+    expect(approveOnce).toBeLessThan(deny);
     expect(deny).toBeLessThan(more);
     // Clear it through the panel: deny needs no password.
     await page.getByRole("button", { name: "Deny", exact: true }).click();

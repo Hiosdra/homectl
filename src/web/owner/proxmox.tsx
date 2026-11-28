@@ -82,7 +82,7 @@ export function OwnerOnlyNote({ operation }: { operation: PendingOperation }) {
   return (
     <p className="small">
       <strong>Only you can approve this.</strong> No assistant, rule or other
-      client can approve it, and it needs your owner password.
+      client can approve it. Review the details before approving.
     </p>
   );
 }

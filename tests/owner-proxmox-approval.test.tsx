@@ -67,7 +67,7 @@ describe("Proxmox approvals in Needs you", () => {
       <OwnerOnlyNote operation={pending({ ownerOnly: true, risk: "R4" })} />,
     );
     expect(note).toContain("Only you can approve this");
-    expect(note).toContain("owner password");
+    expect(note).not.toContain("owner password");
     expect(
       renderToStaticMarkup(<OwnerOnlyNote operation={pending({})} />),
     ).toBe("");

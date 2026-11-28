@@ -132,15 +132,10 @@ export function actionView(operation: {
   return { ...riskView(operation.risk), label, icon: ACTION_ICON[label] };
 }
 
-// Whether one tap may approve a request straight from the list. Only small or
-// lower-risk requests that need no owner password qualify. Everything else is
-// approved on its detail screen, where the exact command is shown first.
+// Setup and Proxmox requests show the fields needed for approval in Details.
 export function canApproveFromList(request: {
-  risk: string;
-  decision: { stepUp?: boolean };
+  setup?: unknown;
+  proxmox?: unknown;
 }): boolean {
-  return (
-    request.decision.stepUp !== true &&
-    (request.risk === "R0" || request.risk === "R1" || request.risk === "R2")
-  );
+  return request.setup === undefined && request.proxmox === undefined;
 }

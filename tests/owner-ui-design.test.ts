@@ -138,15 +138,10 @@ describe("risk words", () => {
     }
   });
 
-  test("one tap from the list only for small, password-free requests", () => {
-    const plain = { risk: "R2", decision: {} };
-    expect(canApproveFromList(plain)).toBe(true);
-    expect(canApproveFromList({ risk: "R1", decision: {} })).toBe(true);
-    expect(canApproveFromList({ risk: "R3", decision: {} })).toBe(false);
-    expect(canApproveFromList({ risk: "R4", decision: {} })).toBe(false);
-    expect(canApproveFromList({ risk: "R2", decision: { stepUp: true } })).toBe(
-      false,
-    );
+  test("command cards approve directly and structured requests open details", () => {
+    expect(canApproveFromList({})).toBe(true);
+    expect(canApproveFromList({ setup: { kind: "enroll" } })).toBe(false);
+    expect(canApproveFromList({ proxmox: { action: "create" } })).toBe(false);
   });
 });
 

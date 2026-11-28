@@ -122,7 +122,7 @@ export const agentHelp: Record<string, Page> = {
   },
   agent: {
     usage:
-      "home-ctl agent list | connect codex|claude|other --hosts a,b [--name NAME] | connect codex|claude|other --client ID --hosts a,b | rotate <id> | revoke <id>",
+      "home-ctl agent list | connect codex|claude|other [--hosts a,b] [--name NAME] | connect codex|claude|other --client ID | access <id> [--hosts a,b] [--scopes scope,scope] | rotate <id> | revoke <id>",
     intro:
       "Owner commands for agent clients. Each one asks for the owner password privately.",
     sections: [
@@ -131,8 +131,8 @@ export const agentHelp: Record<string, Page> = {
         rows: [
           ["list", "Lists agent clients."],
           [
-            "connect codex|claude|other --hosts a,b",
-            "Creates a client that can reach only the listed hosts. Shows the change to the agent's configuration and applies it after you answer y; nothing is created before that. The token is stored privately, not printed.",
+            "connect codex|claude|other [--hosts a,b]",
+            "Creates a client with access to all machines currently in the inventory. Pass --hosts to select a smaller list. Shows the change to the agent's configuration and applies it after you answer y; nothing is created before that. The token is stored privately, not printed.",
           ],
           [
             "connect ... --client ID",
@@ -141,6 +141,10 @@ export const agentHelp: Record<string, Page> = {
           [
             "--name NAME",
             "Client id; defaults to the agent kind and this computer's name. When the default is taken (including by a removed assistant), the next free name (claude-2) is used and shown. A name you pass is refused if it is taken, with a free suggestion.",
+          ],
+          [
+            "access <id> [--hosts a,b] [--scopes scope,scope]",
+            "Updates an existing client's machine list or scopes and keeps its token. Each supplied flag replaces that list. Use --hosts= to clear machine access. Scopes: status:read, inspect:read and plan:create.",
           ],
           [
             "rotate <id>",

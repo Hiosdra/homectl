@@ -190,3 +190,109 @@ test("agent and owner flows through the running daemon", async () => {
     "Client token required",
   );
 });
+
+test("owner grants default to the current inventory, and edits keep the existing agent token", async () => {
+  const inventoryPath = join(dir, "inventory.yaml");
+  const addMachine = async (name: string) =>
+    writeFile(
+      inventoryPath,
+      (await readFile(inventoryPath, "utf8")) +
+        `  ${name}:\n    description: test machine\n    transport: local\n    access: user\n`,
+    );
+  await addMachine("nas");
+  const daemon = await startDaemon({
+    mode: "compat",
+    ...compatPaths(inventoryPath),
+    inventoryPath,
+    sshConfigPath: join(dir, "ssh_config"),
+    panelOrigin: "http://127.0.0.1:7448",
+    executor: { run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }) },
+  });
+  stop = daemon.stop;
+  await (daemon.verifier as FileVerifier).set(PASSWORD);
+  const endpoint = daemon.endpoint;
+  const { token: owner } = await callBroker<{ token: string }>(
+    "/v1/owner/login",
+    { password: PASSWORD },
+    { endpoint },
+  );
+  const asOwner = { endpoint, authorization: `Owner ${owner}` };
+  const create = (id: string, hosts?: string[]) =>
+    callBroker<{ token: string }>(
+      "/v1/owner/clients/create",
+      { id, name: id, hosts, password: PASSWORD },
+      asOwner,
+    );
+  const defaults = await create("defaults");
+  const limited = await create("limited", ["pc"]);
+  await expect(create("empty", [])).rejects.toThrow(
+    "at least one explicit host grant",
+  );
+  const asDefault = { endpoint, authorization: `Bearer ${defaults.token}` };
+  const asLimited = { endpoint, authorization: `Bearer ${limited.token}` };
+
+  await addMachine("later");
+  expect(await callBroker("/v1/whoami", {}, asDefault)).toMatchObject({
+    hosts: ["nas", "pc"],
+  });
+  expect(await callBroker("/v1/whoami", {}, asLimited)).toMatchObject({
+    hosts: ["pc"],
+  });
+  const edit = { id: "limited", hosts: ["later", "pc"] };
+  const path = "/v1/owner/clients/access";
+  await expect(callBroker(path, edit, asOwner)).rejects.toThrow(
+    "owner password",
+  );
+  await expect(
+    callBroker(path, { ...edit, password: PASSWORD }, asLimited),
+  ).rejects.toThrow("Owner requests must come from the homectl panel");
+  await expect(
+    callBroker(
+      path,
+      { ...edit, hosts: ["missing"], password: PASSWORD },
+      asOwner,
+    ),
+  ).rejects.toThrow("Unknown inventory");
+  await expect(
+    callBroker(
+      path,
+      { id: "limited", scopes: ["approve:decide"], password: PASSWORD },
+      asOwner,
+    ),
+  ).rejects.toThrow("Scope cannot be changed");
+  await callBroker(path, { ...edit, password: PASSWORD }, asOwner);
+  expect(await callBroker("/v1/whoami", {}, asLimited)).toMatchObject({
+    hosts: ["later", "pc"],
+  });
+
+  const exec = () =>
+    callBroker(
+      "/v1/exec",
+      { host: "later", argv: ["hostname"], waitMs: 5000 },
+      asLimited,
+    );
+  expect(await exec()).toMatchObject({ state: "succeeded" });
+  await callBroker(
+    path,
+    { id: "limited", scopes: ["status:read"], password: PASSWORD },
+    asOwner,
+  );
+  await expect(exec()).rejects.toThrow();
+  expect(await callBroker("/v1/whoami", {}, asLimited)).toMatchObject({
+    hosts: ["later", "pc"],
+    scopes: ["status:read"],
+  });
+  await callBroker(
+    path,
+    { id: "limited", hosts: [], scopes: ["plan:create"], password: PASSWORD },
+    asOwner,
+  );
+  await expect(exec()).rejects.toThrow();
+  expect(await callBroker("/v1/whoami", {}, asLimited)).toMatchObject({
+    hosts: [],
+  });
+  await callBroker("/v1/owner/clients/revoke", { id: "limited" }, asOwner);
+  await expect(
+    callBroker(path, { ...edit, password: PASSWORD }, asOwner),
+  ).rejects.toThrow("Unknown or revoked client");
+});

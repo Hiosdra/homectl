@@ -198,6 +198,19 @@ describe("owner routes", () => {
     expect(setCookie).toContain("SameSite=Strict");
     const cookie = setCookie.split(";")[0] ?? "";
     expect((await call("/v1/owner/pending", {}, { cookie })).status).toBe(403);
+    const upgradedPanel = await call(
+      "/v1/owner/pending",
+      {},
+      {
+        cookie,
+        origin: PANEL,
+        "x-homectl-tab": "",
+      },
+    );
+    expect(upgradedPanel.status).toBe(403);
+    expect(await upgradedPanel.json()).toMatchObject({
+      error: { message: "Owner sign-in required" },
+    });
     expect(
       (
         await call(
@@ -210,6 +223,48 @@ describe("owner routes", () => {
     expect(
       (await call("/v1/owner/pending", {}, { cookie, origin: PANEL })).status,
     ).toBe(200);
+  });
+
+  test("a panel tab can approve after sign-in and the shared cookie alone cannot", async () => {
+    const login = await call(
+      "/v1/owner/login",
+      { password: PASSWORD, tabSession: true },
+      { origin: PANEL },
+    );
+    const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const { tabProof } = (await login.json()) as { tabProof: string };
+    const tab = { cookie, origin: PANEL, "x-homectl-tab": tabProof };
+    const requested = await call(
+      "/v1/exec",
+      { host: "nas", argv: ["rm", "-rf", "/srv/tab-test"] },
+      agentAuth,
+    );
+    const operation = (await requested.json()) as {
+      id: string;
+      fingerprint: string;
+    };
+    const pending = await call("/v1/owner/pending", {}, tab);
+    expect(await pending.json()).toMatchObject([
+      { id: operation.id, decision: { stepUp: true } },
+    ]);
+    const input = {
+      operationId: operation.id,
+      fingerprint: operation.fingerprint,
+      decision: "approve-once",
+    };
+    const decide = (headers: Record<string, string>) =>
+      call("/v1/owner/decide", input, headers);
+    expect((await decide({ cookie, origin: PANEL })).status).toBe(403);
+    expect((await decide({ ...tab, cookie: "" })).status).toBe(403);
+    expect(
+      (await decide({ ...tab, origin: "http://evil.example" })).status,
+    ).toBe(403);
+    expect(
+      (await decide({ ...tab, "x-homectl-tab": "a".repeat(43) })).status,
+    ).toBe(403);
+    expect((await decide(tab)).status).toBe(200);
+    expect((await call("/v1/owner/logout", {}, tab)).status).toBe(200);
+    expect((await call("/v1/owner/pending", {}, tab)).status).toBe(403);
   });
 
   test("the session cookie is Secure only when the panel origin is https", async () => {

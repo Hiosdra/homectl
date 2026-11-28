@@ -1,8 +1,5 @@
-// Owner sign-in. The password goes to the broker in one request body and is
-// cleared from the form at once. The broker answers with a session cookie that
-// the browser keeps (HttpOnly, SameSite=Strict); no token is stored here.
 import { type FormEvent, useState } from "react";
-import { describeError, ownerCall } from "./api";
+import { describeError, ownerCall, setOwnerTabProof } from "./api";
 import { Icon } from "./icons";
 import { Field, Notice } from "./ui";
 
@@ -11,7 +8,7 @@ export function SignInScreen({
   onSignedIn,
 }: {
   notice?: string;
-  onSignedIn: (expiresAt: string) => void;
+  onSignedIn: () => void;
 }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,11 +22,12 @@ export function SignInScreen({
     setBusy(true);
     setError(undefined);
     try {
-      const session = await ownerCall<{ expiresAt: string }>(
-        "/v1/owner/login",
-        { password: attempt },
-      );
-      onSignedIn(session.expiresAt);
+      const session = await ownerCall<{ tabProof: string }>("/v1/owner/login", {
+        password: attempt,
+        tabSession: true,
+      });
+      setOwnerTabProof(session.tabProof);
+      onSignedIn();
     } catch (failure) {
       setError(describeError(failure));
     } finally {
@@ -50,8 +48,8 @@ export function SignInScreen({
         <p className="small muted">
           Approvals, secrets and assistant access are decided here, by you. When
           your owner password is also your vault password (the usual setup),
-          signing in also opens your vault. For safety the panel signs you out
-          after 15 minutes of inactivity.
+          signing in also opens your vault. This tab stays signed in while it is
+          connected.
         </p>
         {notice ? <Notice tone="warn">{notice}</Notice> : null}
         <form className="stack" method="post" onSubmit={submit}>

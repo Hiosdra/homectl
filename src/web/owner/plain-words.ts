@@ -25,9 +25,8 @@ const SERVICE_VERBS: Record<string, string> = {
   disable: "turn off",
 };
 
-// The line under a request: how big the change is, and whether the owner password
-// is needed. The words follow the risk level's label.
-export function riskLine(stripe: string, needsPassword: boolean): string {
+// Risk summary and a link to the details when the card needs more input.
+export function riskLine(stripe: string, needsDetails: boolean): string {
   const base =
     stripe === "look"
       ? "Only looks around. Nothing changes."
@@ -36,7 +35,7 @@ export function riskLine(stripe: string, needsPassword: boolean): string {
         : stripe === "big"
           ? "This is a big change."
           : "This can be hard to undo.";
-  return needsPassword ? `${base} You'll confirm with your password.` : base;
+  return needsDetails ? `${base} Review the details before approving.` : base;
 }
 
 // Why a request waits for the owner, in plain words. The broker's own reason text

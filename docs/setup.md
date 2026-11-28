@@ -155,21 +155,21 @@ Installing shows the plan first when you add `--dry-run`. Every step runs as an 
 
 ## Connect an agent
 
-Connecting an agent creates a client identity, scopes it to the machines you name, and configures the agent to use the homectl MCP server.
+Connecting an agent creates a client identity, grants it access to the machines currently in the inventory, and configures the agent to use the homectl MCP server. Pass `--hosts` to limit access. The CLI and MCP use the same grants.
 
 ```sh
-home-ctl agent connect codex --hosts lab-printer
+home-ctl agent connect codex
 home-ctl agent connect claude --hosts lab-printer,nas-1 --name laptop
 home-ctl agent connect other --hosts lab-printer
-home-ctl agent connect claude --client claude --hosts lab-printer   # reconnect an existing assistant with a new key
+home-ctl agent connect claude --client claude   # reconnect an existing assistant with a new key
 ```
 
 `--client <id>` reconnects an assistant that already exists, for example the one the panel created. It rotates that assistant's key and writes its config, so no second assistant is created. The old key stops working.
 
 What happens:
 
-1. You enter the owner password. Creating a client requires it again.
-2. homectl prints the exact change it plans to make, and says which file will hold the assistant's key, then asks `Apply these changes? [y/N]`. Nothing is created or changed until you answer yes. Without an interactive terminal it refuses and creates nothing.
+1. You enter the owner password. The broker checks that password again when creating the client.
+2. homectl shows the machines the new client will get and prints the change it plans to make, and says which file will hold the assistant's key, then asks `Apply these changes? [y/N]`. Nothing is created or changed until you answer yes. Without an interactive terminal it refuses and creates nothing.
 3. If the default name is taken, including by an assistant you removed, homectl uses the next free name (`claude-2`) and says so. A removed assistant's name stays reserved: use `--name` for a new one, or reconnect with `--client`.
 4. The agent's configuration receives the client token:
    - `codex`: a managed block in `~/.codex/config.toml`.
@@ -179,10 +179,14 @@ What happens:
 
 Then restart the agent. The MCP server runs `home-ctl mcp`, so `home-ctl` must be on the agent's PATH.
 
-New clients get three scopes by default: `status:read`, `inspect:read` and `plan:create`. A client can reach only the hosts you list, and each host must already be in the inventory. Manage clients with:
+New clients get three scopes by default: `status:read`, `inspect:read` and `plan:create`. The granted machine list is saved at creation. When you add a machine, open **Assistants → Edit access** to grant it to an existing assistant. The panel also lets you change permissions from your signed-in tab. The existing token works with the updated grants on the next request.
+
+From the CLI, each supplied access flag replaces the corresponding list. Omit a flag to keep that list. Use `--hosts=` to clear all machine grants.
 
 ```sh
 home-ctl agent list
+home-ctl agent access codex-pc --hosts lab-printer,nas-1
+home-ctl agent access codex-pc --scopes status:read,inspect:read,plan:create
 home-ctl agent rotate <id>      # new token; asks for the owner password
 home-ctl agent revoke <id>      # stops that client's access
 ```

@@ -2,7 +2,7 @@
 // exact command follows it, and the reason it waits is said in plain words. The
 // broker's own reason, the risk code and the other technical values sit under
 // Details. The assistant's own story is shown as untrusted text. The decision block
-// asks for the owner password first, then offers the primary and secondary actions;
+// offers the primary and secondary actions to the signed-in owner;
 // remembering a rule and asking for a revision sit under "More options".
 import { useState } from "react";
 import {
@@ -31,7 +31,6 @@ import {
   MachineChip,
   MachineText,
   Notice,
-  PasswordStep,
   Untrusted,
 } from "./ui";
 import {
@@ -94,19 +93,6 @@ const MORE_OPTIONS = {
   revise: "Send it back. The assistant must submit a new plan first.",
 };
 
-// Short client-side hint for the broker's 5-minute approval step-up window.
-// The broker enforces the real window on the owner session; this only avoids
-// asking the owner to retype the password on back-to-back approvals.
-let recentStepUpUntil = 0;
-
-export function getRecentStepUpUntil(): number {
-  return recentStepUpUntil;
-}
-
-export function setRecentStepUpUntil(until: number): void {
-  recentStepUpUntil = until;
-}
-
 export function ApprovalScreen({
   operation,
   onDone,
@@ -118,7 +104,6 @@ export function ApprovalScreen({
   onError: (error: unknown) => unknown;
   onBack?: () => void;
 }) {
-  const [password, setPassword] = useState("");
   // Enrolment only: the fingerprint typed from the card. Cleared once sent.
   const [confirmText, setConfirmText] = useState("");
   const [reviewerApiKey, setReviewerApiKey] = useState("");
@@ -134,8 +119,6 @@ export function ApprovalScreen({
   const enrolling = operation.setup?.kind === "enroll";
   const connectingHelper = operation.setup?.kind === "ai-helper";
   const grantingSudo = operation.setup?.kind === "sudo-grant";
-  const stepUpGrace = needsStepUp && !setup && Date.now() < recentStepUpUntil;
-  const requiresPassword = needsStepUp && !stepUpGrace;
   const requiresReviewerKey = operation.setup?.input.keyRequired === true;
   const confirmOk = !enrolling || fingerprintConfirmed(operation, confirmText);
   const approving = (kind: ApprovalDecision) => kind.startsWith("approve");
@@ -148,10 +131,7 @@ export function ApprovalScreen({
 
   const send = async (kind: ApprovalDecision) => {
     if (busy) return;
-    // Take the password out of the form before the request leaves.
-    const typed = password;
     const typedKey = confirmText;
-    setPassword("");
     setConfirmText("");
     setReviewerApiKey("");
     setGrantFingerprint(undefined);
@@ -159,24 +139,16 @@ export function ApprovalScreen({
     setBusy(true);
     setError(undefined);
     try {
-      const result = await ownerCall<DecideResult & { stepUpUntil?: number }>(
-        "/v1/owner/decide",
-        {
-          operationId: operation.id,
-          fingerprint: operation.fingerprint,
-          decision: kind,
-          ...(approving(kind) && needsStepUp && typed.length > 0
-            ? { password: typed }
-            : {}),
-          ...(approving(kind) && enrolling
-            ? { confirmFingerprint: typedKey.trim() }
-            : {}),
-          ...(approving(kind) && connectingHelper ? { reviewerApiKey } : {}),
-          ...(approving(kind) && grantingSudo ? { grantFingerprint } : {}),
-        },
-      );
-      if (typeof result.stepUpUntil === "number")
-        recentStepUpUntil = result.stepUpUntil;
+      const result = await ownerCall<DecideResult>("/v1/owner/decide", {
+        operationId: operation.id,
+        fingerprint: operation.fingerprint,
+        decision: kind,
+        ...(approving(kind) && enrolling
+          ? { confirmFingerprint: typedKey.trim() }
+          : {}),
+        ...(approving(kind) && connectingHelper ? { reviewerApiKey } : {}),
+        ...(approving(kind) && grantingSudo ? { grantFingerprint } : {}),
+      });
       onDone(
         setup && result.operation.state === "succeeded"
           ? "Approved. The change is done."
@@ -185,7 +157,6 @@ export function ApprovalScreen({
             : (OUTCOME[result.operation.state] ?? DECISION_NOTICE[kind]),
       );
     } catch (failure) {
-      recentStepUpUntil = 0;
       onError(failure);
       setError(describeError(failure));
     } finally {
@@ -193,10 +164,8 @@ export function ApprovalScreen({
     }
   };
 
-  const missingPassword = requiresPassword && password.length === 0;
   const approveBlocked =
     busy ||
-    missingPassword ||
     !confirmOk ||
     (grantingSudo && grantFingerprint === undefined) ||
     (connectingHelper && requiresReviewerKey && reviewerApiKey.trim() === "");
@@ -351,27 +320,9 @@ export function ApprovalScreen({
             onChange={setReviewerApiKey}
           />
         ) : null}
-        {requiresPassword ? (
-          <>
-            <Notice tone="warn">
-              Approving this needs your owner password.
-            </Notice>
-            <PasswordStep
-              value={password}
-              onChange={setPassword}
-              hint="required to approve"
-            />
-          </>
-        ) : stepUpGrace ? (
-          <Notice tone="good">
-            Owner password confirmed recently. You can approve without
-            re-entering it for a few minutes.
-          </Notice>
-        ) : null}
         {grantingSudo ? (
           <SudoGrantPreview
             host={operation.host}
-            password={password}
             onReview={setGrantFingerprint}
             onError={onError}
           />
@@ -396,11 +347,6 @@ export function ApprovalScreen({
               Deny
             </button>
           </div>
-          {missingPassword && !busy ? (
-            <p className="small muted" role="note">
-              Enter your owner password to approve.
-            </p>
-          ) : null}
         </div>
         <p className="small muted">
           {setup

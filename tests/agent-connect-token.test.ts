@@ -22,6 +22,7 @@ async function tempHome(): Promise<string> {
 function depsFor(home: string, token = REAL): ConnectDeps {
   return {
     list: async () => [],
+    defaultHosts: async () => ["lab"],
     create: async () => ({ token }),
     rotate: async () => ({ token }),
     plan: (kind: AgentKind, t: string) => planAgentConfig(kind, t, home),
@@ -49,7 +50,7 @@ describe("agent connect writes the real token, never the placeholder", () => {
     try {
       const result = await connectAgent(depsFor(home), {
         kind: "claude",
-        hosts: [],
+        hosts: ["lab"],
         name: "laptop",
       });
       expect(result.applied).toBe(true);
@@ -69,7 +70,7 @@ describe("agent connect writes the real token, never the placeholder", () => {
     try {
       await connectAgent(depsFor(home), {
         kind: "codex",
-        hosts: [],
+        hosts: ["lab"],
         name: "cli",
       });
       const toml = await readFile(join(home, ".codex", "config.toml"), "utf8");
@@ -85,7 +86,7 @@ describe("agent connect writes the real token, never the placeholder", () => {
     try {
       await connectAgent(depsFor(home), {
         kind: "other",
-        hosts: [],
+        hosts: ["lab"],
         name: "tool",
       });
       const stored = await readFile(
@@ -112,7 +113,7 @@ describe("agent connect writes the real token, never the placeholder", () => {
           ...depsFor(home, "hct_rotated_new"),
           list: async () => [{ id: "claude" }],
         },
-        { kind: "claude", hosts: [], client: "claude" },
+        { kind: "claude", hosts: ["lab"], client: "claude" },
       );
       const settings = await readFile(
         join(home, ".claude", "settings.json"),
@@ -144,7 +145,7 @@ describe("agent connect writes the real token, never the placeholder", () => {
         return plan(kind, token);
       };
       await expect(
-        connectAgent(deps, { kind: "claude", hosts: [], name: "laptop" }),
+        connectAgent(deps, { kind: "claude", hosts: ["lab"], name: "laptop" }),
       ).rejects.toThrow(
         /config could not be written|changed since the preview/,
       );

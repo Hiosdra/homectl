@@ -8,7 +8,12 @@ export const OWNER_PREFIX = "/v1/owner/";
 const SESSION_COOKIE = "hc_owner";
 // Same limit the broker applies to a request body.
 const MAX_BODY = 64 * 1024;
-const FORWARDED_REQUEST_HEADERS = ["content-type", "accept", "last-event-id"];
+const FORWARDED_REQUEST_HEADERS = [
+  "content-type",
+  "accept",
+  "last-event-id",
+  "x-homectl-tab",
+];
 const FORWARDED_RESPONSE_HEADERS = ["content-type", "cache-control"];
 export const BROKER_OFFLINE =
   "The homectl broker is not running. Start it with: home-ctl start";

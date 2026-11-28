@@ -12,12 +12,10 @@ interface GrantPreview {
 
 export function SudoGrantPreview({
   host,
-  password,
   onReview,
   onError,
 }: {
   host: string;
-  password: string;
   onReview: (fingerprint: string | undefined) => void;
   onError: (error: unknown) => unknown;
 }) {
@@ -26,7 +24,7 @@ export function SudoGrantPreview({
   const [loading, setLoading] = useState(false);
 
   async function review() {
-    if (loading || !password) return;
+    if (loading) return;
     onReview(undefined);
     setPreview(undefined);
     setError(undefined);
@@ -34,7 +32,7 @@ export function SudoGrantPreview({
     try {
       const result = await ownerCall<{ grant: GrantPreview }>(
         "/v1/owner/hosts/preview-grant",
-        { host, password },
+        { host },
       );
       setPreview(result.grant);
       if (!result.grant.foreign) onReview(result.grant.fingerprint);
@@ -49,11 +47,7 @@ export function SudoGrantPreview({
   return (
     <div className="stack">
       <div>
-        <button
-          type="button"
-          disabled={loading || !password}
-          onClick={() => void review()}
-        >
+        <button type="button" disabled={loading} onClick={() => void review()}>
           {loading
             ? "Reading sudo rules"
             : preview

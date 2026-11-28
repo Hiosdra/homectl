@@ -39,6 +39,10 @@ function recorder(
       calls.push("list");
       return (options.clients ?? []).map((id) => ({ id }));
     },
+    defaultHosts: async () => {
+      calls.push("default-hosts");
+      return ["lab", "nas"];
+    },
     create: async (input) => {
       calls.push(`create:${input.id}`);
       return { token: "token-new" };
@@ -101,10 +105,42 @@ describe("agent connect: plan before anything is created", () => {
     expect(result).toMatchObject({ id: "claude-host", applied: true });
   });
 
+  test("previews and submits all inventory machines when hosts are omitted", async () => {
+    const r = recorder();
+    const notes: string[] = [];
+    const create = r.deps.create;
+    r.deps.note = (line) => notes.push(line);
+    r.deps.create = (input) => {
+      expect(input.hosts).toEqual(["lab", "nas"]);
+      expect(notes).toContain("Create claude-host with access to: lab, nas.");
+      return create(input);
+    };
+    await connectAgent(r.deps, { kind: "claude" });
+    expect(r.calls.indexOf("default-hosts")).toBeLessThan(
+      r.calls.indexOf("confirm"),
+    );
+  });
+
+  test("an explicitly empty list does not grant inventory access", async () => {
+    const r = recorder();
+    await expect(
+      connectAgent(r.deps, { kind: "claude", hosts: [] }),
+    ).rejects.toThrow("Select at least one inventory machine");
+    expect(r.calls).toEqual(["list"]);
+  });
+
+  test("manual setup also requires confirmation before issuing a key", async () => {
+    const r = recorder({ supported: false, answer: false });
+    await expect(connectAgent(r.deps, { kind: "other" })).rejects.toThrow(
+      "Cancelled",
+    );
+    expect(r.calls).toEqual(["list", "default-hosts", "plan", "confirm"]);
+  });
+
   test("without a terminal (confirm is false) nothing is created", async () => {
     const r = recorder({ answer: false });
     await expect(
-      connectAgent(r.deps, { kind: "codex", hosts: [] }),
+      connectAgent(r.deps, { kind: "codex", hosts: ["lab"] }),
     ).rejects.toBeInstanceOf(HomectlError);
     expect(r.calls.some((c) => c.startsWith("create"))).toBe(false);
   });
@@ -112,7 +148,7 @@ describe("agent connect: plan before anything is created", () => {
   test("a failed config write says the assistant exists and how to remove it", async () => {
     const r = recorder({ applyFails: true });
     await expect(
-      connectAgent(r.deps, { kind: "claude", hosts: [] }),
+      connectAgent(r.deps, { kind: "claude", hosts: ["lab"] }),
     ).rejects.toThrow(
       /was created, but its config could not be written: disk full/,
     );
@@ -122,7 +158,10 @@ describe("agent connect: plan before anything is created", () => {
 describe("agent connect: ids", () => {
   test("a taken default id gets the next free suffix, and the owner is told", async () => {
     const r = recorder({ clients: ["claude-host"] });
-    const result = await connectAgent(r.deps, { kind: "claude", hosts: [] });
+    const result = await connectAgent(r.deps, {
+      kind: "claude",
+      hosts: ["lab"],
+    });
     expect(r.calls).toContain("create:claude-host-2");
     expect(result.idNote).toContain('"claude-host-2"');
   });
@@ -130,7 +169,7 @@ describe("agent connect: ids", () => {
   test("a removed (revoked) id is treated as taken, so it is not reused", async () => {
     // The client list includes revoked clients.
     const r = recorder({ clients: ["claude-host", "claude-host-2"] });
-    await connectAgent(r.deps, { kind: "claude", hosts: [] });
+    await connectAgent(r.deps, { kind: "claude", hosts: ["lab"] });
     expect(r.calls).toContain("create:claude-host-3");
     expect(r.calls.some((c) => c === "create:claude-host")).toBe(false);
   });
@@ -138,7 +177,7 @@ describe("agent connect: ids", () => {
   test("an explicit --name that is taken is refused with a suggestion, before the prompt", async () => {
     const r = recorder({ clients: ["laptop"] });
     await expect(
-      connectAgent(r.deps, { kind: "claude", hosts: [], name: "laptop" }),
+      connectAgent(r.deps, { kind: "claude", hosts: ["lab"], name: "laptop" }),
     ).rejects.toThrow(/already exists or was removed.*--name laptop-2/);
     expect(r.calls).toEqual(["list"]);
   });
@@ -164,7 +203,7 @@ describe("agent connect --client", () => {
     const r = recorder({ clients: ["claude"] });
     const result = await connectAgent(r.deps, {
       kind: "claude",
-      hosts: [],
+      hosts: ["lab"],
       client: "claude",
     });
     expect(r.calls).toContain("rotate:claude");
@@ -175,7 +214,11 @@ describe("agent connect --client", () => {
 
   test("the new key, not the old one, is what gets written and verified", async () => {
     const r = recorder({ clients: ["claude"] });
-    await connectAgent(r.deps, { kind: "claude", hosts: [], client: "claude" });
+    await connectAgent(r.deps, {
+      kind: "claude",
+      hosts: ["lab"],
+      client: "claude",
+    });
     expect(r.calls).toContain("whoami:token-rotated");
     expect(r.calls).not.toContain("whoami:token-new");
   });
@@ -183,7 +226,7 @@ describe("agent connect --client", () => {
   test("an unknown id is refused before the prompt and before any rotation", async () => {
     const r = recorder({ clients: ["claude"] });
     await expect(
-      connectAgent(r.deps, { kind: "claude", hosts: [], client: "ghost" }),
+      connectAgent(r.deps, { kind: "claude", hosts: ["lab"], client: "ghost" }),
     ).rejects.toThrow('No assistant named "ghost"');
     expect(r.calls).toEqual(["list"]);
   });
@@ -191,7 +234,11 @@ describe("agent connect --client", () => {
   test("the plan is shown before the rotation, and a 'no' keeps the old key", async () => {
     const r = recorder({ clients: ["claude"], answer: false });
     await expect(
-      connectAgent(r.deps, { kind: "claude", hosts: [], client: "claude" }),
+      connectAgent(r.deps, {
+        kind: "claude",
+        hosts: ["lab"],
+        client: "claude",
+      }),
     ).rejects.toThrow("Cancelled");
     expect(r.calls.some((c) => c.startsWith("rotate"))).toBe(false);
   });
@@ -200,10 +247,15 @@ describe("agent connect --client", () => {
 describe("agent connect: unsupported agent config", () => {
   test("gives the manual steps and the prompt, and stores the key", async () => {
     const r = recorder({ supported: false });
-    const result = await connectAgent(r.deps, { kind: "codex", hosts: [] });
+    const result = await connectAgent(r.deps, {
+      kind: "codex",
+      hosts: ["lab"],
+    });
     expect(result).toMatchObject({ applied: false, prompt: "PROMPT" });
     expect(r.calls).toContain("store:token-new");
-    expect(r.calls).not.toContain("confirm");
+    expect(r.calls.indexOf("confirm")).toBeLessThan(
+      r.calls.indexOf("create:codex-host"),
+    );
   });
 });
 
