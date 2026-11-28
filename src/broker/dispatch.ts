@@ -47,7 +47,6 @@ async function runProxmox(
     operationId: op.id,
     request: op.proxmox,
     argv: op.argv,
-    machineHash: op.machineHash,
     ...(op.providerHash === undefined ? {} : { providerHash: op.providerHash }),
   });
 }

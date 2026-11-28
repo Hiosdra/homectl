@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { basename } from "node:path";
-import { catalogueClass, isGuestArgv } from "../proxmox/catalogue";
+import { catalogueClass } from "../proxmox/catalogue";
 import { type ExecutionPlan, HomectlError, type Machine } from "../types";
 
 const destructive = new Set([
@@ -238,14 +238,7 @@ export function planExecution(
     const shaped = catalogueClass(args);
     if (!shaped) throw new HomectlError(3, "Not a Proxmox catalogue argv");
     classification = shaped;
-  } else {
-    if (isGuestArgv(args))
-      throw new HomectlError(
-        3,
-        "Proxmox guest commands are planned with homectl_proxmox_plan; free-form qm and pct argv is refused",
-      );
-    classification = classify(argv);
-  }
+  } else classification = classify(argv);
   if (machine.access === "observe" && (sudo || classification !== "inspect"))
     throw new HomectlError(
       3,

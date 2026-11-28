@@ -19,6 +19,8 @@ export type ProxmoxOperationRequest =
   | {
       api: { method: FullMethod; path: string; params: Record<string, string> };
     }
+  // transport "ssh" only appears on operations queued before 0.4.2; they are
+  // refused at execution.
   | { catalogue: ProxmoxInput; transport?: "ssh" };
 
 // What an agent sends to /v1/proxmox. Exactly one of (method + path) or catalogue.
@@ -235,42 +237,35 @@ export function planProxmox(
     refuse("This host is not a configured Proxmox provider", 3);
   const facts = providerFacts(provider);
   const providerHash = fingerprint(provider);
+  // Without an API, a Proxmox host is an ordinary SSH machine: qm and pct go
+  // through exec like any other command.
+  if (provider.api === undefined)
+    refuse(
+      "This Proxmox provider has no API configured. Run qm or pct through exec on this host (for example sudo pct list), or set up the API with home-ctl owner proxmox-api.",
+      3,
+    );
+  if (machine.access !== "full")
+    refuse("Proxmox operations need a full-access host", 3);
   if (input.catalogue !== undefined) {
-    if (
-      machine.transport !== "ssh" ||
-      machine.access !== "full" ||
-      machine.auth?.type !== "keepassxc"
-    )
-      refuse(
-        "The Proxmox catalogue needs a full-access SSH host with a managed key",
-        3,
-      );
     const plan = buildProxmoxPlan(input.catalogue, facts);
     const ownerOnly = input.catalogue.action === "create";
     return {
-      request: { catalogue: input.catalogue, transport: "ssh" },
+      request: { catalogue: input.catalogue },
       argv: plan.argv,
       impact: plan.label,
       classification: plan.classification,
       risk: ownerOnly ? "R4" : riskOfClassification(plan.classification),
-      sudo: machine.user !== "root",
+      sudo: false,
       ownerOnly,
       area: "Virtual machines and containers",
       providerHash,
     };
   }
-  if (provider.api === undefined)
-    refuse(
-      "Full Proxmox operations need the provider's api block (url, ca_file, token_entry) in the inventory",
-      3,
-    );
   if ((provider.operations ?? "guests") !== "full")
     refuse(
       `Full Proxmox operations are off for ${input.host}. Set operations: full on its provider in the inventory to allow them.`,
       3,
     );
-  if (machine.access !== "full")
-    refuse("Proxmox operations need a full-access host", 3);
   const op = fullOperation(
     {
       method: input.method as FullMethod,

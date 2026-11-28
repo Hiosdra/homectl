@@ -3,6 +3,7 @@
 // engine.ts unchanged to keep that file within its length baseline.
 import { basename } from "node:path";
 import { innerCommand, planExecution } from "../policies";
+import { isGuestArgv } from "../proxmox/catalogue";
 import { HomectlError, type Machine } from "../types";
 import {
   CONTAINER_CONTROL,
@@ -62,6 +63,13 @@ export function buildPlan(
   impact: string,
   catalogue = false,
 ): ExecPlan {
+  // The broker's exec treats qm and pct as ordinary commands; the control
+  // plane keeps them to its typed Proxmox plans.
+  if (!catalogue && isGuestArgv(innerCommand(argv).args))
+    throw new HomectlError(
+      3,
+      "Proxmox guest commands are planned with homectl_proxmox_plan; free-form qm and pct argv is refused",
+    );
   const policy = planExecution(host, machine, argv, impact, { catalogue });
   screenPlan(argv, machine, policy.classification, catalogue);
   return {

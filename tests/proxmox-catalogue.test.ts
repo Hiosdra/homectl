@@ -459,13 +459,14 @@ describe("the policy layer accepts only exact catalogue forms", () => {
     expect(isGuestArgv(["systemctl", "status"])).toBe(false);
   });
 
-  test("a generic plan refuses qm and pct; a catalogue plan accepts exactly its form", () => {
-    const generic = (argv: string[]) => () =>
-      planExecution("pve-host", machine, argv, "x");
-    expect(refused(generic(["qm", "start", "9003"]), 3)).toBe(true);
-    expect(
-      refused(generic(["sudo", "-n", "qm", "destroy", "9007", "--purge"]), 3),
-    ).toBe(true);
+  test("a generic plan treats qm and pct as ordinary commands; a catalogue plan accepts exactly its form", () => {
+    for (const argv of [
+      ["sudo", "-n", "qm", "start", "9003"],
+      ["sudo", "-n", "pct", "create", "105", "local:vztmpl/x.tar.zst"],
+    ])
+      expect(planExecution("pve-host", machine, argv, "x").needsApproval).toBe(
+        true,
+      );
     const plan = planExecution(
       "pve-host",
       machine,
