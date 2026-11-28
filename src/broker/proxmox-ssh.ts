@@ -109,10 +109,13 @@ export async function runProxmoxCatalogue(
 
   if (catalogue.action === "create" || catalogue.action === "clone") {
     const vmid = String(catalogue.vmid);
-    if (
-      (await readProxmoxSsh(call, "/cluster/nextid", ["--vmid", vmid])) !==
-      catalogue.vmid
-    )
+    // pvesh returns the free ID as a JSON string ("105") on current Proxmox;
+    // accept exactly the requested ID as a number or its canonical text.
+    const available = await readProxmoxSsh(call, "/cluster/nextid", [
+      "--vmid",
+      vmid,
+    ]);
+    if (available !== catalogue.vmid && available !== vmid)
       return {
         exitCode: 1,
         stdout: "",

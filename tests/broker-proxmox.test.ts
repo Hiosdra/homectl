@@ -103,7 +103,7 @@ async function makeBroker() {
             );
           return {
             exitCode: occupied ? 1 : 0,
-            stdout: occupied ? "" : "105",
+            stdout: occupied ? "" : JSON.stringify("105"),
             stderr: "",
           };
         }
