@@ -1,8 +1,7 @@
 // "Needs you": everything that waits for the owner, most urgent first, in one list
 // with a heading per kind. Each card says what the assistant wants in one plain
 // sentence; the exact command sits beside it. Small, undoable requests can be
-// approved from the list in one tap; anything that needs the owner password (and
-// every big or destructive change) opens its detail screen first. Requester text is
+// approved directly from the list when the exact command is visible. Requester text is
 // never shown here; the detail screens show it, labelled as untrusted.
 import { useEffect, useState } from "react";
 import {
@@ -14,18 +13,11 @@ import {
 } from "./api";
 import { type ViewScope } from "./context";
 import { ContextNote } from "./context-switcher";
-import {
-  DECISION_NOTICE,
-  getRecentStepUpUntil,
-  OUTCOME,
-  setRecentStepUpUntil,
-  type ApprovalDecision,
-} from "./approval";
+import { DECISION_NOTICE, OUTCOME, type ApprovalDecision } from "./approval";
 import { Icon } from "./icons";
 import { actionView, canApproveFromList } from "./risk";
 import { isUnderReview } from "./review";
 import { relativeTime, toEpoch, waitingUntil } from "./time";
-import { InlineApprovalPassword } from "./inline-password";
 import { Argv, Badge, MachineText, Notice } from "./ui";
 import { displayName, plainAction, riskLine } from "./plain-words";
 import { proxmoxTitle } from "./proxmox";
@@ -82,7 +74,7 @@ export function OverviewScreen({
         <p>
           {total === 0
             ? "Nothing is waiting. Assistants keep working within their permissions."
-            : `${total} ${total === 1 ? "thing needs" : "things need"} you. Small changes can be approved here; anything bigger opens with its exact command shown.`}
+            : `${total} ${total === 1 ? "thing needs" : "things need"} you. You can approve commands shown here or open their details.`}
         </p>
         {total > 0 ? (
           <div className="summary-pills">
@@ -290,54 +282,31 @@ function ApprovalCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [askingPassword, setAskingPassword] = useState(false);
   // The badge says what the action does; the stripe colour still follows the tier.
   const risk = actionView(op);
   const expires = toEpoch(op.expiresAt);
   const asked = toEpoch(op.createdAt);
-  const quick = canApproveFromList(op);
-  const needsStepUp = op.decision.stepUp === true;
-  const stepUpGrace = needsStepUp && Date.now() < getRecentStepUpUntil();
-  const canInlineApprove = !op.setup;
+  const canInlineApprove = canApproveFromList(op);
 
   const decide = async (
     kind: Extract<ApprovalDecision, "approve-once" | "deny-once">,
-    typedPassword?: string,
   ) => {
     if (busy) return;
     setBusy(true);
     setError(undefined);
     try {
-      const result = await ownerCall<DecideResult & { stepUpUntil?: number }>(
-        "/v1/owner/decide",
-        {
-          operationId: op.id,
-          fingerprint: op.fingerprint,
-          decision: kind,
-          ...(kind === "approve-once" && typedPassword
-            ? { password: typedPassword }
-            : {}),
-        },
-      );
-      if (typeof result.stepUpUntil === "number")
-        setRecentStepUpUntil(result.stepUpUntil);
-      setAskingPassword(false);
+      const result = await ownerCall<DecideResult>("/v1/owner/decide", {
+        operationId: op.id,
+        fingerprint: op.fingerprint,
+        decision: kind,
+      });
       onDone(OUTCOME[result.operation.state] ?? DECISION_NOTICE[kind]);
     } catch (failure) {
-      setRecentStepUpUntil(0);
       onError(failure);
       setError(describeError(failure));
     } finally {
       setBusy(false);
     }
-  };
-
-  const approveClick = () => {
-    if (needsStepUp && !stepUpGrace) {
-      setAskingPassword(true);
-      return;
-    }
-    void decide("approve-once");
   };
 
   return (
@@ -368,70 +337,58 @@ function ApprovalCard({
       <div className="command-block">
         <Argv argv={op.argv} />
       </div>
-      <p className="small muted">{riskLine(risk.stripe, !quick)}</p>
+      <p className="small muted">{riskLine(risk.stripe, !canInlineApprove)}</p>
       <RequestMeta asked={asked} expires={expires} />
       {error ? <Notice tone="bad">{error}</Notice> : null}
-      {askingPassword ? (
-        <InlineApprovalPassword
-          busy={busy}
-          onConfirm={(typed) => void decide("approve-once", typed)}
-          onCancel={() => setAskingPassword(false)}
-        />
-      ) : (
-        <div className="request-actions">
-          {canInlineApprove ? (
-            <>
-              <button
-                type="button"
-                className="primary"
-                disabled={busy}
-                onClick={approveClick}
-              >
-                Approve
-              </button>
-              <button
-                type="button"
-                className="danger"
-                disabled={busy}
-                onClick={() => void decide("deny-once")}
-              >
-                Deny
-              </button>
-              <button
-                type="button"
-                className="quiet"
-                disabled={busy}
-                onClick={() =>
-                  onOpen(`#/approvals/${encodeURIComponent(op.id)}`)
-                }
-              >
-                Details
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="primary"
-                disabled={busy}
-                onClick={() =>
-                  onOpen(`#/approvals/${encodeURIComponent(op.id)}`)
-                }
-              >
-                Review
-              </button>
-              <button
-                type="button"
-                className="danger"
-                disabled={busy}
-                onClick={() => void decide("deny-once")}
-              >
-                Deny
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      <div className="request-actions">
+        {canInlineApprove ? (
+          <>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void decide("approve-once")}
+            >
+              Approve
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={busy}
+              onClick={() => void decide("deny-once")}
+            >
+              Deny
+            </button>
+            <button
+              type="button"
+              className="quiet"
+              disabled={busy}
+              onClick={() => onOpen(`#/approvals/${encodeURIComponent(op.id)}`)}
+            >
+              Details
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => onOpen(`#/approvals/${encodeURIComponent(op.id)}`)}
+            >
+              Review
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={busy}
+              onClick={() => void decide("deny-once")}
+            >
+              Deny
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

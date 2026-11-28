@@ -1,8 +1,8 @@
 // Broker HTTP API. Agent routes (/v1/*) authenticate with a client token and
 // can only reach agent methods. Owner routes (/v1/owner/*) authenticate with
 // an owner session; a cookie-authenticated request must also come from an
-// allowed Origin (CSRF). Approving anything that needs step-up requires the
-// owner secret again in the same request.
+// allowed Origin (CSRF). A signed-in panel tab can confirm approvals. CLI and
+// older panel clients use explicit password verification for step-up.
 import type { ClientIdentity } from "../control/types";
 import { type EventLog, pollHandler, sseHandler } from "../events";
 import { HomectlError } from "../types";
@@ -21,11 +21,11 @@ const COOKIE = "hc_owner";
 // exact origin, which the proxy substitutes), never a value the caller chose.
 function sessionCookie(
   value: string,
-  maxAge: number,
+  maxAge: number | undefined,
   origin: string | null,
 ): string {
   const secure = origin?.startsWith("https://") ? "; Secure" : "";
-  return `${COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/v1/owner; Max-Age=${maxAge}${secure}`;
+  return `${COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/v1/owner${maxAge === undefined ? "" : `; Max-Age=${maxAge}`}${secure}`;
 }
 
 export interface ClientAuth {
@@ -160,18 +160,23 @@ export function handler(options: BrokerServerOptions) {
       const input = await body(req);
       const surface = req.headers.get("origin") ? "panel" : "cli";
       if (surface === "panel") checkOrigin(req);
-      const session = await owner.login(input.password, surface);
+      const session = await owner.login(
+        input.password,
+        surface,
+        surface === "panel" && input.tabSession === true,
+      );
       return json(
         {
           ...(surface === "cli" ? { token: session.token } : {}),
           expiresAt: new Date(session.expiresAt).toISOString(),
+          ...(session.tabProof ? { tabProof: session.tabProof } : {}),
         },
         200,
         surface === "panel"
           ? {
               "set-cookie": sessionCookie(
                 session.token,
-                900,
+                session.tabProof ? undefined : 900,
                 req.headers.get("origin"),
               ),
             }
@@ -184,13 +189,23 @@ export function handler(options: BrokerServerOptions) {
     if (req.method === "GET") checkFetchSite(req);
     else if (!viaHeader) checkOrigin(req);
     const session = owner.resolve(token);
-    if (!session) throw new HomectlError(3, "Owner sign-in required");
+    const tabProof = req.headers.get("x-homectl-tab");
+    const confirmedTab =
+      session && !viaHeader && owner.confirmTab(session, tabProof);
+    // The current panel always sends the tab header, even before sign-in.
+    // A legacy cookie must send it to sign-in, not into a password-only form.
+    if (!session || ((session.tabProof || tabProof !== null) && !confirmedTab))
+      throw new HomectlError(3, "Owner sign-in required");
     const input = await body(req);
     switch (path) {
+      case "/v1/owner/session":
+        return json({ ok: true });
       case "/v1/owner/clients/list":
         return json(await requireAdmin().list());
+      case "/v1/owner/clients/access-options":
+        return json(await requireAdmin().accessOptions());
       case "/v1/owner/clients/create":
-        await requireStepUp(input.password);
+        if (!confirmedTab) await requireStepUp(input.password);
         return json(
           await requireAdmin().create({
             id: input.id,
@@ -199,8 +214,16 @@ export function handler(options: BrokerServerOptions) {
             ...(input.scopes === undefined ? {} : { scopes: input.scopes }),
           }),
         );
+      case "/v1/owner/clients/access":
+        if (!confirmedTab) await requireStepUp(input.password);
+        return json(
+          await requireAdmin().updateAccess(str(input.id, "id"), {
+            hosts: input.hosts,
+            scopes: input.scopes,
+          }),
+        );
       case "/v1/owner/clients/rotate":
-        await requireStepUp(input.password);
+        if (!confirmedTab) await requireStepUp(input.password);
         return json(await requireAdmin().rotate(str(input.id, "id")));
       case "/v1/owner/clients/revoke":
         return json(await requireAdmin().revoke(str(input.id, "id")));
@@ -222,12 +245,13 @@ export function handler(options: BrokerServerOptions) {
         if (!DECISIONS.has(decision))
           throw new HomectlError(2, "Unknown decision");
         const operationId = str(input.operationId, "operationId");
-        let stepUp = false;
+        let stepUp = Boolean(confirmedTab);
         if (input.password !== undefined) {
           stepUp = await owner.check(input.password);
           if (!stepUp) throw new HomectlError(3, "Wrong owner password");
           owner.noteStepUp(session);
         } else if (
+          !stepUp &&
           owner.hasRecentStepUp(session) &&
           (await broker.operation(operationId))?.setup === undefined
         ) {
@@ -255,7 +279,11 @@ export function handler(options: BrokerServerOptions) {
       }
       default:
         for (const extension of options.extensions ?? []) {
-          const result = await extension.owner?.(path, input, requireStepUp);
+          const confirm =
+            confirmedTab && path === "/v1/owner/hosts/preview-grant"
+              ? async () => {}
+              : requireStepUp;
+          const result = await extension.owner?.(path, input, confirm);
           if (result !== undefined) return json(result);
         }
         return json({ error: { code: 2, message: "Not found" } }, 404);

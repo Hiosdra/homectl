@@ -179,7 +179,7 @@ describe("the agent page", () => {
     expect(html).toContain("Copy connect command");
   });
 
-  test("the connect command is the one-time command, with a placeholder until machines load", () => {
+  test("the connect command delegates machine defaults to the CLI", () => {
     const html = renderToStaticMarkup(
       <AgentSetupPage
         status={status({ path: "agent" })}
@@ -203,8 +203,6 @@ describe("the agent page", () => {
       "claude",
       "--name",
       "claude",
-      "--hosts",
-      "&lt;machine&gt;",
     ]);
     expect(html).toContain("You type your owner password there");
   });
@@ -304,26 +302,22 @@ describe("the connect command", () => {
     createdAt: 1,
   });
 
-  test("a new assistant is named after its kind and given the machines", () => {
-    expect(connectCommandFor("codex", [], ["nas", "pve"])).toBe(
-      "home-ctl agent connect codex --name codex --hosts nas,pve",
+  test("a new assistant is named after its kind and uses the CLI machine defaults", () => {
+    expect(connectCommandFor("codex", [])).toBe(
+      "home-ctl agent connect codex --name codex",
     );
   });
 
   test("an assistant already connected under that id is reconnected, not duplicated", () => {
-    expect(connectCommandFor("claude", [client("claude")], ["nas"])).toBe(
-      "home-ctl agent connect claude --client claude --hosts nas",
+    expect(connectCommandFor("claude", [client("claude")])).toBe(
+      "home-ctl agent connect claude --client claude",
     );
   });
 
   test("a revoked assistant is not reused", () => {
-    expect(connectCommandFor("claude", [client("claude", true)], ["nas"])).toBe(
-      "home-ctl agent connect claude --name claude --hosts nas",
+    expect(connectCommandFor("claude", [client("claude", true)])).toBe(
+      "home-ctl agent connect claude --name claude",
     );
-  });
-
-  test("without machines a visible placeholder stands in", () => {
-    expect(connectCommandFor("other", [], [])).toContain("--hosts <machine>");
   });
 });
 

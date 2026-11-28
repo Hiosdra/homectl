@@ -182,6 +182,18 @@ async function runScenario(
     expect(session?.sameSite).toBe("Strict");
     expect(page.url()).not.toMatch(/hco_|hct_|password/);
 
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "Needs you", exact: true }),
+    ).toBeVisible();
+    const freshTab = await context.newPage();
+    try {
+      await freshTab.goto(panelOrigin);
+      await expect(freshTab.getByLabel("Owner password")).toBeVisible();
+    } finally {
+      await freshTab.close();
+    }
+
     // Live: work created while the overview is open appears without a reload. The
     // broker is shared with other scenarios, so this scenario finds its own request
     // by its label and never the first one on the page.
@@ -193,19 +205,15 @@ async function runScenario(
       approvalItem(page, argv).getByRole("button", { name: "Details" }),
     ).toBeVisible({ timeout: 10_000 });
 
-    // Approval with step-up: the button stays disabled until the password is typed.
-    await approvalItem(page, argv)
-      .getByRole("button", { name: "Details" })
-      .click();
-    await expect(page.locator("#approval-title")).toBeVisible();
-    await expect(page.getByText("smoke-tool", { exact: true })).toBeVisible();
+    // A request that requires step-up is approved directly from its card.
+    const approve = approvalItem(page, argv).getByRole("button", {
+      name: "Approve",
+      exact: true,
+    });
+    await expect(page.getByLabel("Owner password")).toHaveCount(0);
     await expect(
-      page.getByText(/Written by the assistant · not verified/),
-    ).toBeVisible();
-    const approve = page.getByRole("button", { name: "Approve once" });
-    await expect(approve).toBeDisabled();
-    await page.getByLabel("Owner password").fill(PASSWORD);
-    await expect(approve).toBeEnabled();
+      page.getByRole("button", { name: "Review", exact: true }),
+    ).toHaveCount(0);
     await approve.click();
     await expect(page.getByText(/Approved/).first()).toBeVisible({
       timeout: 15_000,
@@ -230,13 +238,31 @@ async function runScenario(
     // Agents: create one; the token is shown once.
     await page.getByRole("button", { name: /^Assistants/ }).click();
     await page.getByLabel("Name", { exact: true }).fill(`Smoke ${name}`);
-    await page.getByLabel("pc", { exact: true }).check();
-    await page.getByLabel("Owner password").fill(PASSWORD);
+    await expect(page.getByLabel("pc", { exact: true })).toBeChecked();
     await page.getByRole("button", { name: "Add assistant" }).click();
     await expect(page.getByText("Shown once. Copy it now")).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByLabel("Assistant key")).toContainText("hct_");
+
+    await page.getByRole("button", { name: "I have copied it" }).click();
+    const assistant = page
+      .locator(".assistant-card")
+      .filter({ hasText: `Smoke ${name}` });
+    await assistant.getByRole("button", { name: "Edit access" }).click();
+    const edit = page.getByRole("dialog", {
+      name: `Edit access for Smoke ${name}`,
+    });
+    const save = edit.getByRole("button", { name: "Save access" });
+    await expect(save).toBeDisabled();
+    await edit.getByLabel("pc", { exact: true }).uncheck();
+    await edit.getByLabel("Run commands and request changes").uncheck();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(assistant.getByText("No machines yet")).toBeVisible();
+    await expect(
+      assistant.getByText("It can only look around", { exact: false }),
+    ).toBeVisible();
 
     // Layout: no horizontal scrolling at this width.
     const overflow = await page.evaluate(

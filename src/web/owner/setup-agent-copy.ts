@@ -36,14 +36,12 @@ export const AGENT_KINDS: readonly {
 export function connectCommandFor(
   kind: AgentKind,
   clients: ClientView[],
-  hosts: string[],
 ): string {
-  const list = hosts.length > 0 ? hosts.join(",") : "<machine>";
   const existing = clients.find(
     (client) => !client.revoked && client.id === kind,
   );
   const target = existing ? `--client ${existing.id}` : `--name ${kind}`;
-  return `home-ctl agent connect ${kind} ${target} --hosts ${list}`;
+  return `home-ctl agent connect ${kind} ${target}`;
 }
 
 // The prompt the owner pastes into the assistant. It names the MCP tools and the

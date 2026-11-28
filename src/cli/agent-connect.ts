@@ -12,6 +12,7 @@ import { HomectlError } from "../types";
 
 export interface ConnectDeps {
   list(): Promise<{ id: string }[]>;
+  defaultHosts(): Promise<string[]>;
   create(input: {
     id: string;
     name: string;
@@ -31,7 +32,7 @@ export interface ConnectDeps {
 
 export interface ConnectOptions {
   kind: AgentKind;
-  hosts: string[];
+  hosts?: string[];
   name?: string;
   // Reconnect this existing assistant: rotate its key and write its config.
   client?: string;
@@ -109,7 +110,7 @@ export async function connectAgent(
   deps: ConnectDeps,
   options: ConnectOptions,
 ): Promise<ConnectResult> {
-  const { kind, hosts } = options;
+  const { kind } = options;
   const taken = new Set((await deps.list()).map((client) => client.id));
   const rotated = options.client !== undefined;
   let id: string;
@@ -135,17 +136,40 @@ export async function connectAgent(
       idNote = `"${base}" is already used by another assistant (or a removed one), so this one is "${id}".`;
   }
   const name = `${kind} on ${deps.hostName}`;
+  const hosts = rotated ? [] : (options.hosts ?? (await deps.defaultHosts()));
+  if (!rotated && hosts.length === 0)
+    throw new HomectlError(
+      2,
+      "Select at least one inventory machine to connect a new assistant.",
+    );
+  if (rotated) deps.note(`Reconnect ${id} and replace its key.`);
+  else deps.note(`Create ${id} with access to: ${hosts.join(", ")}.`);
 
   // Plan first. Nothing is created or rotated before the owner has seen the change.
   // The preview holds a placeholder token; the masked diff is the same either way.
   const changes = await deps.plan(kind, PLANNING_TOKEN);
   const blocked = changes.filter((change) => !change.supported);
-  if (blocked.length) {
-    // homectl cannot write this agent's config here, so the owner gets the steps.
-    // The key is still issued and stored, so those steps can use it.
-    const { token } = rotated
-      ? await deps.rotate(id)
-      : await deps.create({ id, name, hosts });
+  const paths = changes.map((change) => change.path);
+  if (blocked.length > 0) {
+    deps.note(
+      "This assistant needs manual configuration. Its key will be stored for this device.",
+    );
+  } else {
+    for (const change of changes) {
+      deps.note(`Planned change to ${change.path}:`);
+      for (const line of change.diff) deps.note(line);
+    }
+    deps.note(
+      `This puts the assistant's key in ${paths.join(", ")}. Only your user account can read it.`,
+    );
+  }
+  if (!(await deps.confirm("Apply these changes? [y/N] ")))
+    throw new HomectlError(3, "Cancelled. Nothing was created or changed.");
+
+  const { token } = rotated
+    ? await deps.rotate(id)
+    : await deps.create({ id, name, hosts });
+  if (blocked.length > 0) {
     await deps.storeToken(token);
     return {
       id,
@@ -156,20 +180,6 @@ export async function connectAgent(
       ...(idNote ? { idNote } : {}),
     };
   }
-  for (const change of changes) {
-    deps.note(`Planned change to ${change.path}:`);
-    for (const line of change.diff) deps.note(line);
-  }
-  const paths = changes.map((change) => change.path);
-  deps.note(
-    `This puts the assistant's key in ${paths.join(", ")}. Only your user account can read it.`,
-  );
-  if (!(await deps.confirm("Apply these changes? [y/N] ")))
-    throw new HomectlError(3, "Cancelled. Nothing was created or changed.");
-
-  const { token } = rotated
-    ? await deps.rotate(id)
-    : await deps.create({ id, name, hosts });
   try {
     // Re-plan with the real token and apply that plan, never the preview.
     const final = await deps.plan(kind, token);

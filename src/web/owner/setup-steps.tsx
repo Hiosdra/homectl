@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { type ClientView, ownerCall, type PendingOperation } from "./api";
 import {
   AddAssistant,
+  assistantAccessOptions,
   connectCommand,
   type Issued,
   NewKey,
@@ -127,12 +128,12 @@ export function AssistantBody({ status, onChanged, onError }: StepProps) {
     let current = true;
     Promise.all([
       ownerCall<ClientView[]>("/v1/owner/clients/list"),
-      listMachines(),
+      assistantAccessOptions(),
     ])
       .then(([list, inventory]) => {
         if (!current) return;
         setClients(list);
-        setMachines(inventory.machines.map((machine) => machine.name));
+        setMachines(inventory.hosts);
       })
       .catch(onError);
     return () => {
@@ -158,8 +159,7 @@ export function AssistantBody({ status, onChanged, onError }: StepProps) {
         <NewKey issued={issued} onDismiss={() => setIssued(undefined)} />
       ) : (
         <AddAssistant
-          clients={clients ?? []}
-          machines={machines ?? []}
+          machines={machines}
           onCreated={(result) => {
             setIssued(result);
             refreshInto(onChanged).catch(onError);
@@ -182,7 +182,7 @@ export function AssistantBody({ status, onChanged, onError }: StepProps) {
                 <strong>{client.name || client.id}</strong>
                 <TerminalHint
                   label="connect command"
-                  command={connectCommand(client.id, client.hosts)}
+                  command={connectCommand(client.id)}
                   note="This makes a new key and replaces the old one. Use it only if the assistant lost its key."
                 />
               </li>

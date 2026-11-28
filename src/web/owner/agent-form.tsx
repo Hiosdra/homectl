@@ -1,13 +1,8 @@
-// "Add an assistant": the name is the only thing the owner must type; the identifier
-// is derived from it (and editable under Advanced), machines are picked from the
-// machines the other assistants already use, and the owner password confirms the
-// change. The key is shown once, here, as it always was; the next steps say how to
-// connect the assistant and offer the matching command to copy.
 import { type FormEvent, useId, useState } from "react";
 import { type ClientView, describeError, ownerCall } from "./api";
 import { CopyButton } from "./copy";
 import { displayName } from "./plain-words";
-import { Field, Notice, PasswordStep, Badge } from "./ui";
+import { Field, Notice, Badge } from "./ui";
 
 export interface Issued {
   client: ClientView;
@@ -29,67 +24,93 @@ export function idFromName(name: string): string {
   return /^[a-z]/.test(slug) ? slug : `a-${slug}`.slice(0, 63);
 }
 
-// Every machine that an assistant already uses, once each, sorted. These are the
-// hosts the clients list already returns; nothing else is asked of the broker.
-export function knownMachines(clients: ClientView[]): string[] {
-  return [...new Set(clients.flatMap((client) => client.hosts))].sort();
+export interface AccessOptions {
+  hosts: string[];
+  scopes: string[];
 }
 
-// The command that connects the assistant the panel just created. --client reuses
-// that id (and rotates its key) instead of creating a second assistant.
-export function connectCommand(id: string, hosts: string[]): string {
+export function assistantAccessOptions() {
+  return ownerCall<AccessOptions>("/v1/owner/clients/access-options");
+}
+
+export function AccessChoices({
+  legend,
+  options,
+  selected,
+  onChange,
+  disabled,
+}: {
+  legend: string;
+  options: readonly { value: string; label: string }[];
+  selected: readonly string[];
+  onChange: (next: string[]) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <fieldset disabled={disabled}>
+      <legend>{legend}</legend>
+      {options.length === 0 ? (
+        <p className="small muted">No options available.</p>
+      ) : (
+        <div className="radio-group">
+          {options.map(({ value, label }) => (
+            <label key={value} className="check-row">
+              <input
+                type="checkbox"
+                checked={selected.includes(value)}
+                onChange={(event) =>
+                  onChange(
+                    event.target.checked
+                      ? [...selected, value]
+                      : selected.filter((item) => item !== value),
+                  )
+                }
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+// --client reconnects the identity the owner just created and keeps its access.
+export function connectCommand(id: string): string {
   const kind = id === "codex" || id === "claude" ? id : "other";
-  const list = hosts.length > 0 ? hosts.join(",") : "<machine>";
-  return `home-ctl agent connect ${kind} --client ${id} --hosts ${list}`;
+  return `home-ctl agent connect ${kind} --client ${id}`;
 }
 
 export function AddAssistant({
-  clients,
-  machines: inventory,
+  machines,
   onCreated,
   onError,
 }: {
-  clients: ClientView[];
-  // SSH machines from the inventory, when the caller has them. They are offered
-  // together with the machines the existing assistants already use.
   machines?: string[];
   onCreated: (result: Issued) => void;
   onError: (error: unknown) => unknown;
 }) {
   const baseId = useId();
-  const machines = [
-    ...new Set([...(inventory ?? []), ...knownMachines(clients)]),
-  ].sort();
   const [name, setName] = useState("");
   const [idOverride, setIdOverride] = useState<string | undefined>();
-  const [picked, setPicked] = useState<string[]>([]);
-  const [typedMachines, setTypedMachines] = useState("");
-  const [password, setPassword] = useState("");
+  const [excluded, setExcluded] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
   const id = idOverride ?? idFromName(name);
-  const hosts =
-    machines.length > 0
-      ? picked
-      : typedMachines
-          .split(",")
-          .map((host) => host.trim())
-          .filter(Boolean);
+  const hosts = machines?.filter((host) => !excluded.includes(host)) ?? [];
   // Why the button is off, in plain words, so the owner knows what is missing.
   const missing: string[] = [];
   if (name.trim() === "") missing.push("a name");
   if (name.trim() !== "" && !ID_PATTERN.test(id))
     missing.push("an identifier (Advanced)");
-  if (hosts.length === 0) missing.push("at least one machine");
-  if (password.length === 0) missing.push("your password");
+  if (machines === undefined) missing.push("the machine list to load");
+  else if (hosts.length === 0) missing.push("at least one machine");
   const ready = missing.length === 0;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy || !ready) return;
-    const secret = password;
-    setPassword("");
     setBusy(true);
     setError(undefined);
     try {
@@ -97,12 +118,10 @@ export function AddAssistant({
         id,
         name: name.trim(),
         hosts,
-        password: secret,
       });
       setName("");
       setIdOverride(undefined);
-      setPicked([]);
-      setTypedMachines("");
+      setExcluded([]);
       onCreated(result);
     } catch (failure) {
       onError(failure);
@@ -111,13 +130,6 @@ export function AddAssistant({
       setBusy(false);
     }
   };
-
-  const toggle = (machine: string) =>
-    setPicked((current) =>
-      current.includes(machine)
-        ? current.filter((item) => item !== machine)
-        : [...current, machine],
-    );
 
   return (
     <section aria-labelledby={`${baseId}-title`}>
@@ -138,35 +150,21 @@ export function AddAssistant({
           />
         </Field>
 
-        <fieldset>
-          <legend>Machines it may use</legend>
-          {machines.length > 0 ? (
-            <div className="radio-group">
-              {machines.map((machine) => (
-                <label key={machine} className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(machine)}
-                    onChange={() => toggle(machine)}
-                  />
-                  <span>{machine}</span>
-                </label>
-              ))}
-            </div>
-          ) : (
-            <Field
-              id={`${baseId}-machines`}
-              label="Machine names"
-              hint="comma separated"
-            >
-              <input
-                id={`${baseId}-machines`}
-                value={typedMachines}
-                onChange={(event) => setTypedMachines(event.target.value)}
-              />
-            </Field>
-          )}
-        </fieldset>
+        {machines === undefined ? (
+          <p className="small muted" role="status">
+            Loading machines…
+          </p>
+        ) : (
+          <AccessChoices
+            legend="Machines it may use"
+            options={machines.map((host) => ({ value: host, label: host }))}
+            selected={hosts}
+            onChange={(next) =>
+              setExcluded(machines.filter((host) => !next.includes(host)))
+            }
+            disabled={busy}
+          />
+        )}
 
         <details className="advanced">
           <summary>Advanced</summary>
@@ -184,7 +182,6 @@ export function AddAssistant({
           </Field>
         </details>
 
-        <PasswordStep value={password} onChange={setPassword} />
         {error ? <Notice tone="bad">{error}</Notice> : null}
         <div className="request-actions">
           <button type="submit" className="primary" disabled={busy || !ready}>
@@ -211,7 +208,7 @@ export function NewKey({
   onDismiss: () => void;
 }) {
   const name = displayName(issued.client.id);
-  const command = connectCommand(issued.client.id, issued.client.hosts);
+  const command = connectCommand(issued.client.id);
   return (
     <section aria-labelledby="token-title">
       <div className="row between">

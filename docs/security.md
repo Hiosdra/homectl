@@ -26,7 +26,7 @@ Three parties matter: the **owner** (you), the **broker** (`home-ctl daemon run`
 Enforced in the broker (`src/broker/server.ts`):
 
 - Owner tokens are never accepted on agent routes, and client tokens are never accepted on owner routes.
-- Panel sign-in sets an `HttpOnly`, `SameSite=Strict` cookie scoped to `/v1/owner`, valid for 15 minutes. The cookie also carries `Secure` when the panel origin is `https`. Cookie-authenticated owner requests must come from an allowed origin (the panel's `HOMECTL_PANEL_ORIGIN`).
+- Panel sign-in sets an `HttpOnly`, `SameSite=Strict` cookie scoped to `/v1/owner`. The tab keeps a separate proof in session storage, and authenticated requests renew the broker session for 15 minutes. The cookie also carries `Secure` when the panel origin is `https`. Cookie-authenticated owner requests must come from an allowed origin (the panel's `HOMECTL_PANEL_ORIGIN`).
 - Five failed owner sign-ins lock sign-in for 60 seconds.
 
 **Where the panel listens.** The owner panel (`daemon panel`, `src/web/owner/`) listens on `127.0.0.1` by default. `HOMECTL_PANEL_LISTEN=<IP address>` moves it to another address. Then `HOMECTL_PANEL_ORIGIN` must name the exact browser origin, and the broker must be started with that same origin. The Host and Origin checks stay as strict on every address. Anything that can route to a non-loopback address can open the sign-in page, so keep it behind a firewall that admits only your LAN or VPN, or behind a reverse proxy you run.
@@ -175,7 +175,7 @@ The owner decides with `home-ctl approve <operation>`, `home-ctl deny <operation
 
 - A decision is bound to the operation's fingerprint. If the host's inventory entry changed since the plan was made, the operation fails with `plan-changed`.
 - A plan expires 15 minutes after it is made.
-- R3 and above, and all human-only kinds, need **step-up**: the owner password is checked again for that one decision. The CLI always sends it.
+- R3 and above, and all human-only kinds, need **step-up**. In the browser, the signed-in owner tab satisfies it for approvals. Refreshing keeps the tab signed in. A fresh tab needs its own sign-in. Sign-out and broker restart end the session. A tab disconnected for 15 minutes can need to sign in again. The CLI still sends the password with its decision.
 - `approve --remember` saves an allow rule only for an exact request. Human-only kinds and R4 requests are refused, and an allow rule needs an exact host and exact argv. The rule matches the same client, host, kind, argv (complete match, so a longer command does not match), risk and sudo flag. It is never a wildcard. `deny --remember` saves a deny rule for the same exact match.
 
 ### Tasks

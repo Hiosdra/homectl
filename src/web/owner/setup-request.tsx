@@ -105,7 +105,7 @@ export function setupBodyText(operation: PendingOperation): string {
     case "remove":
       return "It takes the machine off your list and forgets its trusted key. The machine itself is not changed.";
     case "approval-wait":
-      return "Requests you have not answered yet expire after this long. Nothing else changes, and you confirm with your password.";
+      return "Requests you have not answered yet expire after this long. Only the approval wait changes.";
     default:
       return "";
   }
