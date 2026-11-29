@@ -61,7 +61,7 @@ export interface ReviewSnapshot {
 
 export type Settled =
   // `machine` is set only when the operation starts now (an allow).
-  | { kind: "settled"; op: BrokerOperation; machine?: Machine }
+  | { kind: "settled"; op: BrokerOperation; start?: boolean; machine?: Machine }
   // The operation was decided or ended while the review ran.
   | { kind: "gone"; op: BrokerOperation | undefined };
 
@@ -225,7 +225,8 @@ async function commitVerdict(
   // The machine policy is checked again at the moment the plan starts.
   const drifted =
     decision.verdict === "allow" &&
-    (!machine || fingerprint(machine) !== op.machineHash);
+    ((!machine && op.module === undefined) ||
+      fingerprint(machine ?? null) !== op.machineHash);
   op.decision = { ...decisionRecord(decision), modelCalls };
   op.updatedAt = now;
   if (drifted) {
@@ -244,7 +245,10 @@ async function commitVerdict(
   return {
     kind: "settled",
     op,
-    ...(op.state === "dispatching" && machine ? { machine } : {}),
+    // Module requests start without a machine; everything else needs one.
+    ...(op.state === "dispatching" && (machine || op.module !== undefined)
+      ? { start: true, ...(machine ? { machine } : {}) }
+      : {}),
   };
 }
 

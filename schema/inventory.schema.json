@@ -120,6 +120,52 @@
           "pattern": "^(?:/|[A-Za-z]:[\\\\/])[^\\r\\n\\u0000]+\\.kdbx$"
         }
       }
+    },
+    "modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "proxmox": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "unifi": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "url": {
+              "type": "string",
+              "pattern": "^https://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$"
+            },
+            "site": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "cert_file": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^(/|[A-Za-z]:[\\\\/])"
+            },
+            "cert_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "credential_entry": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,127}$"
+            }
+          }
+        }
+      }
     }
   },
   "definitions": {

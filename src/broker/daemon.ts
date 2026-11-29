@@ -57,6 +57,8 @@ import type {
   PolicyPort,
 } from "./types";
 import { UpdateRoutes } from "./update-routes";
+import { modulesExecutor } from "./module-exec";
+import { ModuleRoutes } from "./module-routes";
 import type { KeyAgentPort } from "./vault-service";
 import { createVault, rebindInventory, rebindMachine } from "./vault-wiring";
 
@@ -91,6 +93,7 @@ export function inventoryPort(inventoryPath: string): InventoryPort {
       Object.keys((await loadInventory(inventoryPath)).machines),
     providerFor: async (host) =>
       providerEntry(await loadInventory(inventoryPath), host)?.[1],
+    load: () => loadInventory(inventoryPath),
   };
 }
 
@@ -202,6 +205,10 @@ export async function startDaemon(config: DaemonConfig) {
   const executor: ExecutorPort = config.executor ?? {
     ...sshExecutor(config.inventoryPath, config.sshConfigPath),
     proxmox: proxmoxExecutor({ inventoryPath: config.inventoryPath }),
+    modules: modulesExecutor({
+      inventoryPath: config.inventoryPath,
+      credentials: vault.moduleCredentials,
+    }),
     setup: ownerSetupPort({
       hosts: (path, input) => ownerHosts.owner(path, input, settled),
       policy: (path, input) => policyRoutes.owner(path, input, settled),
@@ -381,6 +388,11 @@ export async function startDaemon(config: DaemonConfig) {
         authorization: vault.proxmoxAuthorization,
         activate: vault.activateProxmoxToken,
         ...(config.machineRunner ? { runner: config.machineRunner } : {}),
+      }),
+      new ModuleRoutes({
+        inventoryPath: config.inventoryPath,
+        credentials: vault.moduleCredentials,
+        saveCredentials: vault.saveModuleCredentials,
       }),
       setupRoutes,
       ...workspace.extensions,

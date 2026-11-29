@@ -5,6 +5,7 @@ import { hasScope, permitsHost } from "../control/clients";
 import { fingerprint } from "../control/canonical";
 import type { ClientIdentity } from "../control/types";
 import type { ActionRequest } from "../core/contracts";
+import { moduleEnabled } from "../modules/registry";
 import { HomectlError } from "../types";
 import { planProxmox, validateProxmoxInput } from "./proxmox-plan";
 import type { OperationBase } from "./submit";
@@ -28,6 +29,11 @@ export async function planProxmoxRequest(
     throw new HomectlError(3, NOT_GRANTED);
   const machine = await inventory.machine(input.host);
   if (!machine) throw new HomectlError(3, NOT_GRANTED);
+  if (inventory.load && !moduleEnabled(await inventory.load(), "proxmox"))
+    throw new HomectlError(
+      3,
+      "The Proxmox API module is turned off. Run qm or pct through exec, or turn it on in the panel under System, Integrations.",
+    );
   const planned = planProxmox(
     input,
     machine,

@@ -9,6 +9,7 @@ import { type SetupStatus, stepOf } from "./setup-api";
 import { SetupLink } from "./setup-checklist";
 import { readTheme, type ThemePreference, writeTheme } from "./theme";
 import { UpdatePanel } from "./update-panel";
+import { IntegrationsSection } from "./integrations";
 import { WorkspaceJoinCard } from "./workspace-join";
 import { Badge, Notice } from "./ui";
 
@@ -24,11 +25,15 @@ export function SystemScreen({
     <>
       <div className="page-head">
         <h2>System</h2>
-        <p>Appearance, approval timing, updates and browser notifications.</p>
+        <p>
+          Appearance, approval timing, integrations, updates and browser
+          notifications.
+        </p>
       </div>
       <AppearanceSection />
       <ApprovalWaitSection onError={onError} />
       <SavedSecretGrants onError={onError} />
+      <IntegrationsSection onError={onError} />
       <UpdatePanel onError={onError} />
       <NotificationSection />
       {setup && !setup.facts.workspaceServer ? (

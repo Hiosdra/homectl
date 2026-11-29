@@ -1,3 +1,4 @@
+import type { ModuleRequest } from "./module-details";
 import type { ProxmoxRequest } from "./proxmox";
 
 // A setup request (see setup-request.tsx): the validated fields and, for an
@@ -76,6 +77,8 @@ export interface PendingOperation {
   // Proxmox requests: the typed request, its plain area, and whether only the
   // owner may approve it (see proxmox.tsx).
   proxmox?: ProxmoxRequest;
+  // Integration-module requests (module-details.tsx), for example UniFi.
+  module?: ModuleRequest;
   area?: string;
   ownerOnly?: boolean;
   // Setup requests (setup-request.tsx). Their title and fields come from here.

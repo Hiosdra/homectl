@@ -36,7 +36,7 @@ export interface SubmitPort {
     type: "approval.requested" | "operation.updated",
   ): Promise<void>;
   track(work: Promise<void>): void;
-  dispatch(id: string, machine: Machine): Promise<void>;
+  dispatch(id: string, machine: Machine | undefined): Promise<void>;
   view(op: BrokerOperation): OperationView;
 }
 
@@ -55,7 +55,14 @@ export type OperationBase = Pick<
   Partial<
     Pick<
       BrokerOperation,
-      "task" | "proxmox" | "providerHash" | "ownerOnly" | "area" | "setup"
+      | "task"
+      | "proxmox"
+      | "providerHash"
+      | "module"
+      | "moduleHash"
+      | "ownerOnly"
+      | "area"
+      | "setup"
     >
   >;
 
@@ -111,7 +118,7 @@ export async function submitOperation(
         : "operation.updated",
     );
   // An owner decision made during the review has already dispatched.
-  if (settled.kind === "settled" && settled.machine)
+  if (settled.kind === "settled" && settled.start)
     port.track(port.dispatch(id, settled.machine));
   return port.view(op);
 }

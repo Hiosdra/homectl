@@ -164,6 +164,7 @@ test("tools/list offers the catalogue with closed schemas, and notifications get
     "hosts",
     "exec",
     "proxmox",
+    "unifi",
     "status",
     "list",
     "wait",

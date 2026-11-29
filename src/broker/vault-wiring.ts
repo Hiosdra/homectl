@@ -88,6 +88,7 @@ export function rebindInventory(
     },
     providerFor: (host) =>
       port.providerFor?.(host) ?? Promise.resolve(undefined),
+    ...(port.load ? { load: port.load } : {}),
   };
 }
 

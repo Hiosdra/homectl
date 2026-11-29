@@ -51,6 +51,22 @@ async function runProxmox(
   });
 }
 
+// Module requests run through the module the plan named, with its settings.
+async function runModule(
+  executor: ExecutorPort,
+  op: BrokerOperation,
+): Promise<ProcessResult> {
+  if (!executor.modules || op.module === undefined)
+    throw new HomectlError(
+      5,
+      "Integration modules are not configured for this broker",
+    );
+  return executor.modules.run({
+    operation: op.module,
+    ...(op.moduleHash === undefined ? {} : { moduleHash: op.moduleHash }),
+  });
+}
+
 // Setup requests run through the owner's setup routes, which re-check their own
 // inputs (a changed machine or key fails there, with a plain reason).
 async function runSetup(
@@ -136,7 +152,7 @@ export async function dispatch(
         live.grantId === grant.id &&
         now < live.expiresAt &&
         check.ok &&
-        (live.proxmox === undefined ||
+        ((live.proxmox === undefined && live.module === undefined) ||
           operationFingerprint(live) === live.fingerprint) &&
         revision === current &&
         fingerprint(machine ?? null) === live.machineHash &&
@@ -170,9 +186,11 @@ export async function dispatch(
     const result =
       op.live.setup !== undefined
         ? await runSetup(ctx.executor, op.live, reviewerApiKey)
-        : op.live.proxmox !== undefined
-          ? await runProxmox(ctx.executor, op.live)
-          : await runExec(ctx.executor, op.live, machine);
+        : op.live.module !== undefined
+          ? await runModule(ctx.executor, op.live)
+          : op.live.proxmox !== undefined
+            ? await runProxmox(ctx.executor, op.live)
+            : await runExec(ctx.executor, op.live, machine);
     final = {
       state: result.exitCode === 0 ? "succeeded" : "failed",
       result: boundOutput(

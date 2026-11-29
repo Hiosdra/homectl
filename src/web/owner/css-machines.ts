@@ -7,6 +7,11 @@ export const MACHINES_CSS = `
 .problem { color: var(--bad); margin: 6px 0 0; }
 .machines-bar { margin-bottom: 14px; }
 .machine-card { display: flex; flex-direction: column; gap: 8px; }
+.integration { border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin: 12px 0; display: grid; gap: 8px; }
+.integration .row { justify-content: space-between; }
+.integration ul { margin: 0; padding-left: 18px; }
+.integration .check { display: flex; gap: 6px; align-items: center; }
+.integration dd { margin: 0 0 6px; overflow-wrap: anywhere; }
 .machine-card .request-head { align-items: flex-start; }
 .machine-name { font-size: 18px; overflow-wrap: anywhere; }
 .machine-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }

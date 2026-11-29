@@ -6,6 +6,7 @@
 import Ajv, { type ValidateFunction } from "ajv";
 import { HomectlError } from "../types";
 import { SETUP_REQUEST_TOOLS } from "./setup-tools";
+import { UNIFI_TOOL } from "./tool-unifi";
 
 // Where a tool sends its call: the broker over HTTP (stdio) or in process (/mcp).
 export interface AgentPort {
@@ -231,7 +232,7 @@ export const TOOLS: readonly ToolDefinition[] = [
             timeout_s: { type: "integer" },
           },
           description:
-            "A typed guest action over managed SSH. LXC create requires owner approval and always creates a stopped, unprivileged container.",
+            "A typed guest action over the provider's API. LXC create requires owner approval and always creates a stopped, unprivileged container.",
         },
         task: TASK_ID,
         ...REQUEST_CONTEXT,
@@ -243,6 +244,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     untrusted: true,
     run: (port, args) => port.call("/v1/proxmox", args),
   },
+  UNIFI_TOOL,
   {
     name: "status",
     description:

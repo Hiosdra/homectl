@@ -34,7 +34,7 @@ function defaultRule(now: number): Rule {
     id: "default-inspect",
     effect: "allow",
     match: {
-      kinds: ["exec", "proxmox"],
+      kinds: ["exec", "proxmox", "module"],
       classifications: ["inspect"],
       maxRisk: "R1",
       sudo: false,

@@ -12,6 +12,7 @@ import {
 } from "../control/clients";
 import { withFileLock } from "../control/file-lock";
 import type { ClientRecord, ClientView, Scope } from "../control/types";
+import { moduleTargets } from "../modules/registry";
 import { HomectlError } from "../types";
 import type { InventoryPort } from "./types";
 
@@ -40,8 +41,13 @@ export class ClientAdmin {
     hosts: string[];
     scopes: readonly Scope[];
   }> {
+    // Integration modules that are on (for example "unifi") are granted like
+    // machines, so assistants reach them only when the owner picks them.
+    const modules = this.inventory.load
+      ? moduleTargets(await this.inventory.load())
+      : [];
     return {
-      hosts: (await this.inventory.hosts()).slice().sort(),
+      hosts: [...(await this.inventory.hosts()), ...modules].sort(),
       scopes: AGENT_DEFAULT_SCOPES,
     };
   }

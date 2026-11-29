@@ -1,4 +1,5 @@
 import { fingerprint } from "../control/canonical";
+import { moduleChanged } from "./module-plan";
 import { proxmoxChanged } from "./proxmox-submit";
 import type { ClientRecord } from "../control/types";
 import type { BrokerOperation, BrokerState, InventoryPort } from "./types";
@@ -47,10 +48,12 @@ export async function approvalRefusal(
   options: { inventory: InventoryPort; currentClient?: CurrentClient },
 ): Promise<string | undefined> {
   const machine = await options.inventory.machine(op.host);
+  // Setup and module requests may target something that is not a machine.
   if (
-    (!machine && op.setup === undefined) ||
+    (!machine && op.setup === undefined && op.module === undefined) ||
     fingerprint(machine ?? null) !== op.machineHash ||
-    (await proxmoxChanged(options.inventory, op))
+    (await proxmoxChanged(options.inventory, op)) ||
+    (await moduleChanged(options.inventory, op))
   )
     return "plan-changed";
   if (approving) return authorityRefusal(op, state, now, options.currentClient);

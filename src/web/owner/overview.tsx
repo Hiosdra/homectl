@@ -259,7 +259,7 @@ function ApprovalCard({
   const risk = actionView(op);
   const title = op.setup
     ? setupTitle(op).replace(/\?$/, "")
-    : op.proxmox
+    : op.proxmox || op.module
       ? proxmoxTitle(op).replace(/\?$/, "")
       : sentenceCase(plainAction(op.argv));
   const expires = toEpoch(op.expiresAt);

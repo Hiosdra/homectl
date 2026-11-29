@@ -18,7 +18,8 @@ import { recordVerification } from "../core/verification";
 import { HomectlError } from "../types";
 import { type DispatchContext, dispatch } from "./dispatch";
 import { decisionAudit } from "./decision-record";
-import { actionOf, planExec, toView, validateExecInput } from "./plan";
+import { actionOf, isTyped, planExec, toView, validateExecInput } from "./plan";
+import { planModuleRequest } from "./module-plan";
 import { planProxmoxRequest } from "./proxmox-submit";
 import { approvalRefusal, type CurrentClient } from "./request-authority";
 import { isReviewPending, isUnderReview } from "./review";
@@ -151,18 +152,19 @@ export class Broker {
     return submitOperation(this.submitPort(), base, request, input.narrative);
   }
 
-  async proxmox(client: ClientIdentity, raw: unknown): Promise<OperationView> {
-    const planned = await planProxmoxRequest(
-      this.options.inventory,
-      client,
-      raw,
-    );
-    return submitOperation(
-      this.submitPort(),
-      planned.base,
-      planned.request,
-      planned.narrative,
-    );
+  proxmox = (client: ClientIdentity, raw: unknown) =>
+    this.submitTyped(planProxmoxRequest, client, raw);
+  module = (client: ClientIdentity, raw: unknown) =>
+    this.submitTyped(planModuleRequest, client, raw);
+
+  // Proxmox and module requests: typed planning, then the same queue as exec.
+  private async submitTyped(
+    plan: typeof planModuleRequest,
+    client: ClientIdentity,
+    raw: unknown,
+  ): Promise<OperationView> {
+    const p = await plan(this.options.inventory, client, raw);
+    return submitOperation(this.submitPort(), p.base, p.request, p.narrative);
   }
 
   // A setup request (scan, probe, enrol, access, preset, remove). Owner-only: it
@@ -405,7 +407,7 @@ export class Broker {
         if (
           input.decision === "deny-remember" &&
           this.options.policy.remember &&
-          op.proxmox === undefined &&
+          !isTyped(op) &&
           op.setup === undefined
         )
           op.rememberedRule = await this.options.policy.remember(
@@ -427,7 +429,7 @@ export class Broker {
             );
           if (
             op.decision.humanOnly ||
-            op.proxmox !== undefined ||
+            isTyped(op) ||
             !this.options.policy.remember
           )
             throw new HomectlError(
@@ -468,7 +470,7 @@ export class Broker {
     await this.emit(outcome.op, "operation.updated");
     if (outcome.grant) {
       const machine = await this.options.inventory.machine(outcome.op.host);
-      if (machine || outcome.op.setup !== undefined)
+      if (machine || outcome.op.setup || outcome.op.module)
         this.track(
           dispatch(
             this.dispatchContext(),

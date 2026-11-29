@@ -44,7 +44,9 @@ export class BasicPolicy implements PolicyPort {
       };
     if (
       !humanOnly &&
-      (req.kind === "exec" || req.kind === "proxmox") &&
+      (req.kind === "exec" ||
+        req.kind === "proxmox" ||
+        req.kind === "module") &&
       req.classification === "inspect" &&
       !req.sudo
     )

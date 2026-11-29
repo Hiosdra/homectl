@@ -8,6 +8,7 @@ Commands, the MCP tools agents get, configuration paths, exit codes and troubles
 - [Commands](#commands)
 - [MCP tools](#mcp-tools)
 - [Proxmox](#proxmox)
+- [Integration modules](#integration-modules)
 - [Paths and environment](#paths-and-environment)
 - [Ports](#ports)
 - [Exit codes](#exit-codes)
@@ -171,6 +172,7 @@ Agents get these tools from `home-ctl mcp`, or from the broker's HTTP MCP endpoi
 | `hosts`                           | List the hosts this agent may use, with its identity and scopes. Call it first.                                                                                                                 |
 | `exec`                            | Run one argv on a granted host, without a shell. A result of `awaiting-approval` means: tell the user to approve it, then call `wait`. Do not run it again.                                     |
 | `proxmox`                         | Plan one Proxmox API call or guest action on a granted host, as a request for the owner. Same waiting rule as `exec`; owner-only areas are never approved by an agent. See [Proxmox](#proxmox). |
+| `unifi`                           | Send one request to the UniFi console, when the UniFi module is on and the agent has the target `unifi`. See [Integration modules](#integration-modules).                                       |
 | `status`                          | Show an operation's state.                                                                                                                                                                      |
 | `list`                            | List recent operations.                                                                                                                                                                         |
 | `wait`                            | Wait for an operation to finish.                                                                                                                                                                |
@@ -243,6 +245,32 @@ Limits of this release:
 - Full-mode plans are not carried to another device by takeover or replication. A takeover of one fails closed.
 - A broker request is checked again at approval: if the provider changed since it was submitted, it fails with `plan-changed` and nothing runs. Submit a new request.
 - Guest-mode LXC restore stays disabled.
+
+## Integration modules
+
+homectl's core is approved commands on your machines over SSH, plus the owner panel. Integration modules are optional, built-in connections on top of it. Each one is turned on, off and set up in the panel under **System, Integrations**. The owner's panel session is enough for that; the password is not asked again. Every module request is an operation like `exec`: reads run at once under the built-in read rule, changes wait in Needs you, and a request is checked again at approval and at run time. If the module's settings changed since the request was made, it fails with `plan-changed` and nothing is sent.
+
+Settings live in the inventory under `modules`. Secrets never do: they stay in the broker's vault.
+
+| Module    | Default | What it adds                                                                                                                                                    |
+| --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `proxmox` | on      | The `proxmox` tool over the Proxmox API (see [Proxmox](#proxmox)). Off: the tool refuses; `qm` and `pct` still work through `exec`.                             |
+| `unifi`   | off     | The `unifi` tool for one UniFi OS console (Dream Router, Cloud Gateway, ...): reads, device and client commands, and network, Wi-Fi and firewall configuration. |
+
+### UniFi
+
+Set up in the panel: the console's address, its certificate, and a local UniFi account made for homectl. homectl reads the certificate the console presents and shows its fingerprint; once you trust it, it is saved next to the inventory and is the only certificate homectl accepts for that console. The account name and password go to a vault entry (default `homectl-unifi`). Changing the address means checking the new certificate first.
+
+Agents reach the console under the name `unifi`, granted like a machine in **Assistants**. Each request names a method and a site path; homectl refuses anything outside its list:
+
+| Kind                                                                   | Examples                                                                                                                                                                | Approval                                            |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Reads (R1)                                                             | `GET stat/health`, `stat/device`, `stat/sta`, `rest/user`, `rest/networkconf`, `rest/wlanconf`, `rest/firewallrule`, `v2/firewall-policies`                             | none                                                |
+| Device and client commands (R2, firmware upgrade R3)                   | `POST cmd/devmgr` with `restart`, `power-cycle` (`port_idx`), `set-locate`, `upgrade`; `POST cmd/stamgr` with `block-sta`, `unblock-sta`, `kick-sta`, `authorize-guest` | the owner or an approver                            |
+| A known client's name or fixed IP (R3)                                 | `PUT rest/user/<id>`                                                                                                                                                    | the owner, with the password                        |
+| Networks, Wi-Fi, firewall, port profiles, routes, device settings (R4) | `POST rest/networkconf`, `PUT rest/wlanconf/<id>`, `DELETE v2/firewall-policies/<id>`, `PUT rest/device/<id>`                                                           | only the owner, with the password; never remembered |
+
+Bodies never carry secrets: any `x_` field (for example `x_passphrase`) is refused, so Wi-Fi passwords are set in UniFi itself. Output hides secret-looking fields. A network or firewall change can cut the connection to the console or to machines; its approval says so.
 
 ## Paths and environment
 

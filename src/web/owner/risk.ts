@@ -138,6 +138,11 @@ export function actionView(operation: {
 export function canApproveFromList(request: {
   setup?: unknown;
   proxmox?: unknown;
+  module?: unknown;
 }): boolean {
-  return request.setup === undefined && request.proxmox === undefined;
+  return (
+    request.setup === undefined &&
+    request.proxmox === undefined &&
+    request.module === undefined
+  );
 }

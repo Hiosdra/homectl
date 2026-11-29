@@ -46,6 +46,7 @@ export function maxRisk(a: Risk, b: Risk): Risk {
 export const ACTION_KINDS = [
   "exec", // argv on an inventory host
   "proxmox", // typed Proxmox catalogue action
+  "module", // typed integration-module request (src/modules), e.g. UniFi
   "secret.request", // ask the owner for a secret
   "secret.use", // inject a stored/ephemeral secret into a validated destination
   "secret.raw", // hand a secret value to the agent (exceptional fallback)
