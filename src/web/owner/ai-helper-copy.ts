@@ -11,6 +11,16 @@ export const PROVIDER_CHOICES: {
   { id: "anthropic", label: "Anthropic", keyHint: "Starts with sk-ant-…" },
   { id: "openai", label: "OpenAI", keyHint: "Starts with sk-…" },
   { id: "openrouter", label: "OpenRouter", keyHint: "Starts with sk-or-v1-…" },
+  {
+    id: "typesafe",
+    label: "TypeSafe Jev (decision model)",
+    keyHint: "From console.typesafe.ai",
+  },
+  {
+    id: "perplexity",
+    label: "Perplexity Decider (decision model)",
+    keyHint: "Starts with pplx-…",
+  },
   { id: "custom", label: "Custom", keyHint: "Optional for most local servers" },
 ];
 
@@ -25,7 +35,7 @@ export const SHEET_INTRO =
   "The AI helper answers only the requests you have allowed it to decide. Your key is kept in your encrypted vault. It is never shown again.";
 
 export const PROVIDER_HELP =
-  "Pick the company whose AI you have an account with. Custom is for an AI running on this network, such as Ollama or LM Studio.";
+  "Pick the company whose AI you have an account with. TypeSafe Jev and Perplexity Decider are decision models: instead of writing an answer they pick allow, deny or ask, and say how sure they are. Custom is for an AI running on this network, such as Ollama or LM Studio.";
 
 export const KEY_HELP = "Paste the key from your provider's website.";
 

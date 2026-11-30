@@ -14,6 +14,7 @@ import {
   isAiProvider,
   normalizeBaseUrl,
   policyProviderId,
+  PROVIDER_LIST,
   providerSpec,
   type ProviderSpec,
 } from "./ai-providers";
@@ -83,10 +84,7 @@ function parseProviderRequest(
 ): ProviderRequest {
   refuseUnknown(input, allowed);
   if (!isAiProvider(input.provider))
-    throw new HomectlError(
-      2,
-      "Choose a provider: anthropic, openai, openrouter or custom",
-    );
+    throw new HomectlError(2, `Choose a provider: ${PROVIDER_LIST}`);
   const request: ProviderRequest = { provider: input.provider };
   if (input.provider === "custom") {
     request.baseUrl = normalizeBaseUrl(input.baseUrl);

@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanEnv } from "../src/credentials";
 import { saveInventory } from "../src/inventory";
 import type { Machine } from "../src/types";
+import { isolatedEnv } from "./isolated-env";
 
 // Regression tests for the 0.3.0 CLI help and exec option bugs: `exec --wait`
 // used to fail with "Unknown option" on the local path, `--task` was silently
@@ -25,7 +25,7 @@ async function fixture() {
 
 async function invoke(args: string[]) {
   const child = Bun.spawn([process.execPath, cli, ...args], {
-    env: cleanEnv(),
+    env: isolatedEnv(),
     stdout: "pipe",
     stderr: "pipe",
     windowsHide: true,

@@ -77,12 +77,19 @@ const agent = await callBroker<{ token: string }>(
 );
 const asAgent = { endpoint, authorization: `Bearer ${agent.token}` };
 
+// Every agent command says what it works on and why (src/broker/request-context.ts).
+const WHY = {
+  context: "Owner UI smoke test: exercising the approval screens.",
+  purpose: "Submits a command so the panel has something to decide.",
+};
+
 // A command the default policy does not know is "opaque": R3, so it needs the
 // owner password (step-up) before it can run.
 async function requestApproval(label: string) {
   return callBroker<{ id: string; state: string }>(
     "/v1/exec",
     {
+      ...WHY,
       host: "pc",
       argv: ["smoke-tool", "--apply", label],
       narrative: `Apply ${label}. I checked the dry run first.`,
@@ -95,7 +102,7 @@ async function requestApproval(label: string) {
 async function requestCommand(argv: string[]) {
   return callBroker<{ id: string; state: string }>(
     "/v1/exec",
-    { host: "pc", argv },
+    { ...WHY, host: "pc", argv },
     asAgent,
   );
 }
@@ -114,7 +121,7 @@ async function createAgent(id: string): Promise<Agent> {
 async function requestCommandAs(agentToRun: Agent, argv: string[]) {
   return callBroker<{ id: string; state: string }>(
     "/v1/exec",
-    { host: "pc", argv },
+    { ...WHY, host: "pc", argv },
     { endpoint, authorization: agentToRun.authorization },
   );
 }

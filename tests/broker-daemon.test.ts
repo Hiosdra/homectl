@@ -7,13 +7,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { callBroker } from "../src/broker/client";
 import { startDaemon } from "../src/broker/daemon";
-import type { FileVerifier } from "../src/broker/owner";
+import { FileVerifier } from "../src/broker/owner";
 import { compatPaths } from "../src/broker/paths";
 import { MARKER_FILE } from "../src/migrate";
+import { WHY } from "./request-context-fixture";
 
 let dir: string;
 let stop: (() => Promise<void>) | undefined;
 const PASSWORD = "owner password for tests";
+
+// Real password verification with small test-only Argon2 settings. The daemon's
+// default (64 MiB per check) made these tests run past bun's 5 s timeout on Windows.
+const setOwnerPassword = (inventoryPath: string) =>
+  new FileVerifier(join(compatPaths(inventoryPath).state, "owner.json"), {
+    iterations: 1,
+    memorySize: 1024,
+    parallelism: 1,
+  }).set(PASSWORD);
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "homectl-daemon-"));
@@ -50,7 +60,7 @@ test("agent and owner flows through the running daemon", async () => {
   expect(
     JSON.parse(await readFile(join(dir, MARKER_FILE), "utf8")).data_version,
   ).toBe(3);
-  await (daemon.verifier as FileVerifier).set(PASSWORD);
+  await setOwnerPassword(inventoryPath);
   const endpoint = daemon.endpoint;
 
   const { token: owner } = await callBroker<{ token: string }>(
@@ -75,7 +85,7 @@ test("agent and owner flows through the running daemon", async () => {
 
   const safe = await callBroker<{ state: string; result: { stdout: string } }>(
     "/v1/exec",
-    { host: "pc", argv: ["hostname"], waitMs: 5000 },
+    { ...WHY, host: "pc", argv: ["hostname"], waitMs: 5000 },
     asAgent,
   );
   expect(safe.state).toBe("succeeded");
@@ -88,7 +98,7 @@ test("agent and owner flows through the running daemon", async () => {
     approvalSurface: string;
   }>(
     "/v1/exec",
-    { host: "pc", argv: ["systemctl", "--user", "restart", "x"] },
+    { ...WHY, host: "pc", argv: ["systemctl", "--user", "restart", "x"] },
     asAgent,
   );
   expect(risky.state).toBe("awaiting-approval");
@@ -161,7 +171,7 @@ test("agent and owner flows through the running daemon", async () => {
     state: string;
   }>(
     "/v1/exec",
-    { host: "pc", argv: ["systemctl", "--user", "restart", "queued"] },
+    { ...WHY, host: "pc", argv: ["systemctl", "--user", "restart", "queued"] },
     asAgent,
   );
   expect(queued.state).toBe("awaiting-approval");
@@ -186,7 +196,14 @@ test("agent and owner flows through the running daemon", async () => {
   });
   expect(refused.grant).toBeUndefined();
   expect(ran).toHaveLength(2);
+  // A revoked key is told apart from a missing one, and both point to the panel.
   await expect(callBroker("/v1/whoami", {}, asAgent)).rejects.toThrow(
+    "did not accept this assistant's key",
+  );
+  await expect(callBroker("/v1/whoami", {}, asAgent)).rejects.toThrow(
+    "→ Assistants",
+  );
+  await expect(callBroker("/v1/whoami", {}, { endpoint })).rejects.toThrow(
     "Client token required",
   );
 });
@@ -209,7 +226,7 @@ test("owner grants default to the current inventory, and edits keep the existing
     executor: { run: async () => ({ exitCode: 0, stdout: "ok", stderr: "" }) },
   });
   stop = daemon.stop;
-  await (daemon.verifier as FileVerifier).set(PASSWORD);
+  await setOwnerPassword(inventoryPath);
   const endpoint = daemon.endpoint;
   const { token: owner } = await callBroker<{ token: string }>(
     "/v1/owner/login",
@@ -268,7 +285,7 @@ test("owner grants default to the current inventory, and edits keep the existing
   const exec = () =>
     callBroker(
       "/v1/exec",
-      { host: "later", argv: ["hostname"], waitMs: 5000 },
+      { ...WHY, host: "later", argv: ["hostname"], waitMs: 5000 },
       asLimited,
     );
   expect(await exec()).toMatchObject({ state: "succeeded" });

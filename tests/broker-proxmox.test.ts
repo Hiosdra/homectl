@@ -26,6 +26,7 @@ import { parseInventory } from "../src/inventory";
 import { runTool } from "../src/mcp/tools";
 import type { Inventory, Machine } from "../src/types";
 import { inventoryText } from "./proxmox-test-inventory";
+import { WHY } from "./request-context-fixture";
 
 setDefaultTimeout(60_000);
 
@@ -356,7 +357,7 @@ describe("submit, queue, approve, execute", () => {
       const result = await runTool(
         { call: (path, input) => agentMethod(broker, path, input, agent) },
         "proxmox",
-        { host: "pve-host", catalogue },
+        { ...WHY, host: "pve-host", catalogue },
       );
       expect(result.isError).toBe(false);
       const [view] = await broker.list(agent);
@@ -404,6 +405,7 @@ describe("agent routes", () => {
       broker,
       "/v1/proxmox",
       {
+        ...WHY,
         host: "pve-host",
         method: "POST",
         path: "/nodes/pve-test/qemu/9001/status/start",
@@ -422,7 +424,7 @@ describe("agent routes", () => {
       agentMethod(
         broker,
         "/v1/proxmox",
-        { host: "pve-host", method: "GET", path: "/version", argv: ["x"] },
+        { ...WHY, host: "pve-host", method: "GET", argv: ["x"] },
         agent,
       ),
     ).rejects.toThrow("Unknown field");

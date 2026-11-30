@@ -15,6 +15,11 @@ import type { DecideInput } from "./types";
 export const MAX_BODY = 64 * 1024;
 const COOKIE = "hc_owner";
 
+// The assistant sent a key this broker does not know: the owner replaced or
+// removed it in the panel, or it is from an earlier homectl install.
+export const REJECTED_TOKEN =
+  "homectl did not accept this assistant's key. It was replaced or removed, or it is from an earlier homectl install.";
+
 // The owner session cookie. HttpOnly and SameSite=Strict always. Secure is added
 // when the panel origin is https, so the browser never sends the session over
 // plain http. The origin is the one checkOrigin already accepted (or the panel's
@@ -354,10 +359,17 @@ export function handler(options: BrokerServerOptions) {
         return json({ error: { code: 2, message: "Use POST" } }, 405);
       if (path.startsWith("/v1/owner/")) return await ownerRoute(path, req);
       // Owner tokens are never accepted on agent routes and vice versa.
-      const client = await clients.authenticate(bearer(req, "Bearer"));
+      const presented = bearer(req, "Bearer");
+      const client = await clients.authenticate(presented);
       if (!client)
         return json(
-          { error: { code: 3, message: "Client token required" } },
+          {
+            error: {
+              code: 3,
+              // A missing key keeps its old wording: docker/healthcheck.ts reads it.
+              message: presented ? REJECTED_TOKEN : "Client token required",
+            },
+          },
           401,
         );
       const result = await agent(path, req, client);

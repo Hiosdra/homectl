@@ -19,6 +19,7 @@ import {
   type AiProvider,
   isAiProvider,
   normalizeBaseUrl,
+  PROVIDER_LIST,
   providerSpec,
 } from "./ai-providers";
 import { normalizeModel } from "./reviewer-settings";
@@ -188,10 +189,7 @@ export function validateSetupInput(
   const out: SetupInput = {};
   if (kind === "ai-helper") {
     if (!isAiProvider(input.provider))
-      throw new HomectlError(
-        2,
-        "Choose anthropic, openai, openrouter or custom",
-      );
+      throw new HomectlError(2, `Choose ${PROVIDER_LIST}`);
     if (input.provider === "custom")
       out.baseUrl = normalizeBaseUrl(input.baseUrl);
     else if (input.baseUrl !== undefined)

@@ -9,6 +9,7 @@ import { callBroker } from "../src/broker/client";
 import { startDaemon } from "../src/broker/daemon";
 import { FileVerifier } from "../src/broker/owner";
 import { compatPaths } from "../src/broker/paths";
+import { WHY } from "./request-context-fixture";
 
 const MAIN = join(import.meta.dir, "..", "src", "cli", "main.ts");
 let dir: string;
@@ -96,7 +97,11 @@ test("stdio: protocol over newline-delimited JSON, with the agent's own token", 
     method: "tools/call",
     params: {
       name: "exec",
-      arguments: { host: "pc", argv: ["systemctl", "--user", "restart", "x"] },
+      arguments: {
+        ...WHY,
+        host: "pc",
+        argv: ["systemctl", "--user", "restart", "x"],
+      },
     },
   });
   const run = await runMcp(
@@ -121,7 +126,7 @@ test("stdio: protocol over newline-delimited JSON, with the agent's own token", 
         method: "tools/call",
         params: {
           name: "exec",
-          arguments: { host: "pc", argv: ["hostname"], waitMs: 5000 },
+          arguments: { ...WHY, host: "pc", argv: ["hostname"], waitMs: 5000 },
         },
       }),
       risky,
@@ -219,5 +224,6 @@ test("stdio: without a client token, tools explain how the owner connects the ag
     content: { text: string }[];
   };
   expect(reply.isError).toBe(true);
-  expect(reply.content[0]?.text).toContain("home-ctl agent connect");
+  expect(reply.content[0]?.text).toContain("not connected to homectl yet");
+  expect(reply.content[0]?.text).toContain("→ Assistants");
 });

@@ -144,6 +144,19 @@ export async function listModels(
   apiKey: string | undefined,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ModelList> {
+  // Decision models publish their models in their docs; there is no list to fetch.
+  if (spec.fixedModels !== undefined)
+    return {
+      models: spec.fixedModels.map((model) => ({
+        id: model.id,
+        name: model.name,
+        description: model.description,
+        free: false,
+        router: false,
+      })),
+      pricing: false,
+      truncated: false,
+    };
   const url =
     spec.protocol === "anthropic-messages"
       ? `${spec.modelsUrl}?limit=100`

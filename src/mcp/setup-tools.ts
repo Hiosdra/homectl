@@ -2,6 +2,7 @@
 // owner approves in Needs you; nothing changes before that. They sit beside
 // setup_status and setup_machines in the tool list. No tool takes a password, a
 // fingerprint confirmation or a key: the broker refuses those fields by name.
+import { AI_PROVIDERS } from "../broker/ai-providers";
 import type { ToolDefinition } from "./tools";
 
 type Schema = Record<string, unknown>;
@@ -145,7 +146,7 @@ export const SETUP_REQUEST_TOOLS: readonly ToolDefinition[] = [
     {
       provider: {
         type: "string",
-        enum: ["anthropic", "openai", "openrouter", "custom"],
+        enum: [...AI_PROVIDERS],
       },
       baseUrl: { type: "string", minLength: 1, maxLength: 500 },
       model: { type: "string", minLength: 1, maxLength: 100 },

@@ -1,8 +1,10 @@
-// Reviewer adapters for two wire protocols: the OpenAI-compatible chat
-// completions API (OpenAI, OpenRouter, Ollama, LM Studio) and the Anthropic
-// Messages API. Both send only ReviewerInput fields, never the policy, client
-// identity or task text. Endpoint must be https, or plain http on loopback.
+// Reviewer adapters for three wire protocols: the OpenAI-compatible chat
+// completions API (OpenAI, OpenRouter, Ollama, LM Studio), the Anthropic
+// Messages API and the decision-model API (TypeSafe Jev, Perplexity Decider).
+// All send only ReviewerInput fields, never the policy, client identity or task
+// text. Endpoint must be https, or plain http on loopback.
 import { HomectlError } from "../types";
+import { decisionBody, decisionVerdict } from "./decision-reviewer";
 import type { Reviewer, ReviewerInput } from "./types";
 import { isRecord } from "./validate";
 
@@ -15,7 +17,10 @@ export const REVIEWER_SYSTEM_PROMPT = [
   'Use "ask" when unsure. Do not add any other fields.',
 ].join(" ");
 
-export type ReviewerProtocol = "openai-chat" | "anthropic-messages";
+// "decisions" is the decision-model API shared by TypeSafe Jev (/v1/systemone)
+// and Perplexity Decider (/v1/decisions): see decision-reviewer.ts.
+export type ReviewerProtocol =
+  "openai-chat" | "anthropic-messages" | "decisions";
 export const ANTHROPIC_VERSION = "2023-06-01";
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -104,6 +109,8 @@ export function reviewerRequest(
     };
   }
   if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+  if (protocol === "decisions")
+    return { headers, body: decisionBody(model, reviewerPayload(input)) };
   return {
     headers,
     body: JSON.stringify({
@@ -145,7 +152,12 @@ export function httpReviewer(options: HttpReviewerOptions): Reviewer {
   const fetchImpl = options.fetchImpl ?? fetch;
   const protocol = options.protocol ?? "openai-chat";
   return {
-    id: protocol === "anthropic-messages" ? "anthropic" : "openai-compatible",
+    id:
+      protocol === "anthropic-messages"
+        ? "anthropic"
+        : protocol === "decisions"
+          ? "decision-model"
+          : "openai-compatible",
     async review(input, signal) {
       const apiKey = await options.getApiKey();
       const request = reviewerRequest(protocol, options.model, input, apiKey);
@@ -163,6 +175,8 @@ export function httpReviewer(options: HttpReviewerOptions): Reviewer {
       }
       if (!response.ok)
         throw new ReviewerRequestError("status", response.status);
+      if (protocol === "decisions")
+        return decisionVerdict(await response.json()) ?? null;
       const content = replyText(protocol, await response.json());
       if (content === undefined) return null;
       try {

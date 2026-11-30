@@ -8,6 +8,7 @@ import {
   waitInChunks,
 } from "../src/broker/long-wait";
 import { HomectlError } from "../src/types";
+import { WHY } from "./request-context-fixture";
 
 // A fake clock: sleep() just moves time forward, so nothing really waits.
 function fakeClock(): WaitClock & { t: number } {
@@ -124,7 +125,7 @@ describe("exec with a long --wait", () => {
     const view = await callWithWait(
       call,
       "/v1/exec",
-      { host: "lab", argv: ["uptime"], waitMs: 600_000 },
+      { ...WHY, host: "lab", argv: ["uptime"], waitMs: 600_000 },
       clock,
     );
     expect(view.state).toBe("succeeded");
@@ -142,7 +143,7 @@ describe("exec with a long --wait", () => {
     const view = await callWithWait(
       call,
       "/v1/exec",
-      { host: "lab", argv: ["uptime"], waitMs: 30_000 },
+      { ...WHY, host: "lab", argv: ["uptime"], waitMs: 30_000 },
       clock,
     );
     expect(view.state).toBe("succeeded");
@@ -156,7 +157,7 @@ describe("exec with a long --wait", () => {
     const view = await callWithWait(
       call,
       "/v1/exec",
-      { host: "lab", argv: ["rm"], waitMs: 600_000 },
+      { ...WHY, host: "lab", argv: ["rm"], waitMs: 600_000 },
       clock,
     );
     expect(view.state).toBe("denied");
@@ -172,7 +173,7 @@ describe("exec with a long --wait", () => {
     const view = await callWithWait(
       call,
       "/v1/exec",
-      { host: "lab", argv: ["uptime"], waitMs: 600_000 },
+      { ...WHY, host: "lab", argv: ["uptime"], waitMs: 600_000 },
       clock,
     );
     expect(view).toMatchObject({ id: "op_9", state: "awaiting-approval" });

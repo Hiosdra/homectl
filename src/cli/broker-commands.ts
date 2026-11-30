@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { callBroker, clientToken, findEndpoint } from "../broker/client";
 import { callWithWait, waitInChunks } from "../broker/long-wait";
+import { noToken } from "../mcp/broker-port";
 import type { Endpoint } from "../broker/paths";
 import { readPassword } from "../session";
 import { agentCommand } from "./agent-command";
@@ -52,11 +53,7 @@ async function requireEndpoint(inventoryPath: string): Promise<Endpoint> {
 async function agentAuth(inventoryPath: string) {
   const endpoint = await requireEndpoint(inventoryPath);
   const token = await clientToken();
-  if (!token)
-    throw new HomectlError(
-      3,
-      "This agent has no homectl client token. The owner connects it with `home-ctl agent connect`.",
-    );
+  if (!token) throw new HomectlError(3, noToken(endpoint.panel));
   return { endpoint, authorization: `Bearer ${token}` };
 }
 
@@ -153,6 +150,8 @@ export async function brokerCommand(
       json: { type: "boolean" },
       inventory: { type: "string" },
       impact: { type: "string" },
+      context: { type: "string" },
+      purpose: { type: "string" },
       wait: { type: "string" },
       task: { type: "string" },
       remember: { type: "boolean" },
@@ -202,6 +201,9 @@ export async function brokerCommand(
           argv,
           ...(v.impact ? { impact: v.impact } : {}),
           ...(v.task ? { task: v.task } : {}),
+          // The broker refuses a request without both, with a message saying so.
+          ...(v.context ? { context: v.context } : {}),
+          ...(v.purpose ? { purpose: v.purpose } : {}),
           waitMs,
         },
       );

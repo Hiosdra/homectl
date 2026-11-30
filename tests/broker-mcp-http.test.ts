@@ -11,6 +11,7 @@ import { startDaemon } from "../src/broker/daemon";
 import { FileVerifier } from "../src/broker/owner";
 import type { Endpoint } from "../src/broker/paths";
 import { compatPaths } from "../src/broker/paths";
+import { WHY } from "./request-context-fixture";
 
 let dir: string;
 let stop: (() => Promise<void>) | undefined;
@@ -206,6 +207,7 @@ test("the MCP route uses the engine: granted hosts run, ungranted hosts are refu
   });
   const safe = dataOf(
     await tool(endpoint, agent, "exec", {
+      ...WHY,
       host: "pc",
       argv: ["hostname"],
       waitMs: 5000,
@@ -215,6 +217,7 @@ test("the MCP route uses the engine: granted hosts run, ungranted hosts are refu
   expect(ran).toEqual([["hostname"]]);
 
   const refused = await tool(endpoint, agent, "exec", {
+    ...WHY,
     host: "nas",
     argv: ["hostname"],
   });
@@ -235,6 +238,7 @@ test("a risky command waits for the owner over MCP, then runs once", async () =>
   const { endpoint, agent, asOwner, ran } = await boot();
   const risky = dataOf(
     await tool(endpoint, agent, "exec", {
+      ...WHY,
       host: "pc",
       argv: ["systemctl", "--user", "restart", "x"],
     }),
@@ -277,6 +281,7 @@ test("invalid arguments are a tool error, and a revoked client is refused", asyn
   expect(invalid.isError).toBe(true);
   expect(invalid.content[0]?.text).toContain("Invalid arguments for exec");
   const extra = await tool(endpoint, agent, "exec", {
+    ...WHY,
     host: "pc",
     argv: ["hostname"],
     shell: "sh -c",
@@ -296,6 +301,7 @@ test("verify over MCP records the agent's own check once and leaves the state al
   const { endpoint, agent } = await boot();
   const run = dataOf(
     await tool(endpoint, agent, "exec", {
+      ...WHY,
       host: "pc",
       argv: ["hostname"],
       waitMs: 5000,

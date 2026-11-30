@@ -64,11 +64,13 @@ export function compatPaths(
   };
 }
 
-// Client discovery order: explicit env, hardened endpoint, compat endpoint.
+// Client discovery order: hardened endpoint, then compat endpoint. An explicit
+// HOMECTL_BROKER_ENDPOINT replaces the search (docs/reference.md), so a missing
+// file there never falls through to another broker on the same computer.
 export function endpointCandidates(inventoryPath?: string): string[] {
-  const list: string[] = [];
   if (process.env.HOMECTL_BROKER_ENDPOINT)
-    list.push(process.env.HOMECTL_BROKER_ENDPOINT);
+    return [process.env.HOMECTL_BROKER_ENDPOINT];
+  const list: string[] = [];
   list.push(hardenedPaths().endpoint);
   list.push(
     compatPaths(

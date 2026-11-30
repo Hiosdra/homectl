@@ -37,6 +37,13 @@ import { Badge, Dialog, Field, Notice, PasswordStep } from "./ui";
 
 export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5";
 
+// The model filled in when the owner picks a provider that has a sensible default.
+const DEFAULT_MODELS: Partial<Record<AiProviderId, string>> = {
+  anthropic: DEFAULT_ANTHROPIC_MODEL,
+  typesafe: "jev-latest",
+  perplexity: "pplx-decider-latest",
+};
+
 type TestState =
   | { kind: "idle" }
   | { kind: "testing" }
@@ -62,9 +69,8 @@ export function AiHelperSheet({
     apiKey: "",
     model:
       initial.reviewer.model ??
-      ((initial.reviewer.provider ?? "anthropic") === "anthropic"
-        ? DEFAULT_ANTHROPIC_MODEL
-        : ""),
+      DEFAULT_MODELS[initial.reviewer.provider ?? "anthropic"] ??
+      "",
   }));
   // A saved key is kept unless the owner asks to replace it.
   const [replacing, setReplacing] = useState(false);
@@ -93,11 +99,9 @@ export function AiHelperSheet({
     update({
       provider,
       model:
-        provider === "anthropic" && form.model.length === 0
-          ? DEFAULT_ANTHROPIC_MODEL
-          : provider === form.provider
-            ? form.model
-            : "",
+        provider === form.provider && form.model.length > 0
+          ? form.model
+          : (DEFAULT_MODELS[provider] ?? ""),
     });
   };
 

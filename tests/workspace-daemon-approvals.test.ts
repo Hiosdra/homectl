@@ -14,6 +14,7 @@ import { startDaemon } from "../src/broker/daemon";
 import { FileVerifier } from "../src/broker/owner";
 import { compatPaths } from "../src/broker/paths";
 import type { OperationView } from "../src/broker/types";
+import { WHY } from "./request-context-fixture";
 
 const PASSWORD = "disposable workspace approval password";
 const INVENTORY =
@@ -119,7 +120,7 @@ async function linked() {
   });
   const op = await callBroker<OperationView>(
     "/v1/exec",
-    { host: "fixture", argv: CHANGE },
+    { ...WHY, host: "fixture", argv: CHANGE },
     {
       endpoint: origin.endpoint,
       authorization: `Bearer ${token}`,
