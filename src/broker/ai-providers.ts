@@ -7,6 +7,11 @@
 import { HomectlError } from "../types";
 import type { ReviewerProtocol } from "../authz/http-reviewer";
 import { parseEndpoint } from "../authz/http-reviewer";
+import {
+  FREE_CHAT_URL,
+  FREE_MODELS_URL,
+  OPENROUTER_FREE_MODEL,
+} from "./openrouter-free";
 
 export const AI_PROVIDERS = [
   "anthropic",
@@ -14,6 +19,7 @@ export const AI_PROVIDERS = [
   "openrouter",
   "typesafe",
   "perplexity",
+  "openrouter-free",
   "custom",
 ] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
@@ -150,6 +156,25 @@ export function providerSpec(
           },
         ],
       };
+    case "openrouter-free":
+      // The key is bound to the chat address, the same one plain OpenRouter
+      // uses; the chain also posts decisions to openrouter.ai.
+      return {
+        id: provider,
+        protocol: "openai-chat",
+        chatUrl: FREE_CHAT_URL,
+        modelsUrl: FREE_MODELS_URL,
+        keyRequired: true,
+        defaultModel: OPENROUTER_FREE_MODEL,
+        fixedModels: [
+          {
+            id: OPENROUTER_FREE_MODEL,
+            name: "Automatic, free models only",
+            description:
+              "Free decision models first, then free chat models. Moves to the next one when a model does not answer or answers in the wrong format.",
+          },
+        ],
+      };
     case "custom": {
       if (baseUrl === undefined)
         throw new HomectlError(2, "Enter the address of your AI server");
@@ -172,9 +197,10 @@ export function providerProtocol(provider: AiProvider): ReviewerProtocol {
   return "openai-chat";
 }
 
-// The policy's adapter id: Anthropic and the decision models have their own;
-// the others share the OpenAI-compatible adapter.
+// The policy's adapter id: Anthropic, the decision models and the free
+// OpenRouter chain have their own; the others share the OpenAI-compatible one.
 export function policyProviderId(provider: AiProvider): string {
+  if (provider === "openrouter-free") return "openrouter-free";
   const protocol = providerProtocol(provider);
   return protocol === "anthropic-messages"
     ? "anthropic"

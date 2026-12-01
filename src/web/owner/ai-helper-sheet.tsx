@@ -42,6 +42,7 @@ const DEFAULT_MODELS: Partial<Record<AiProviderId, string>> = {
   anthropic: DEFAULT_ANTHROPIC_MODEL,
   typesafe: "jev-latest",
   perplexity: "pplx-decider-latest",
+  "openrouter-free": "auto-free",
 };
 
 type TestState =

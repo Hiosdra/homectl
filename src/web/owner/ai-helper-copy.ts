@@ -21,6 +21,11 @@ export const PROVIDER_CHOICES: {
     label: "Perplexity Decider (decision model)",
     keyHint: "Starts with pplx-…",
   },
+  {
+    id: "openrouter-free",
+    label: "OpenRouter, always free (automatic)",
+    keyHint: "Starts with sk-or-v1-…",
+  },
   { id: "custom", label: "Custom", keyHint: "Optional for most local servers" },
 ];
 
@@ -35,7 +40,7 @@ export const SHEET_INTRO =
   "The AI helper answers only the requests you have allowed it to decide. Your key is kept in your encrypted vault. It is never shown again.";
 
 export const PROVIDER_HELP =
-  "Pick the company whose AI you have an account with. TypeSafe Jev and Perplexity Decider are decision models: instead of writing an answer they pick allow, deny or ask, and say how sure they are. Custom is for an AI running on this network, such as Ollama or LM Studio.";
+  "Pick the company whose AI you have an account with. TypeSafe Jev and Perplexity Decider are decision models: instead of writing an answer they pick allow, deny or ask, and say how sure they are. OpenRouter, always free uses only free models: free decision models first, then free chat models, and moves to the next one when a model does not answer. Custom is for an AI running on this network, such as Ollama or LM Studio.";
 
 export const KEY_HELP = "Paste the key from your provider's website.";
 

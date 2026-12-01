@@ -11,6 +11,7 @@ import {
 import { parseReviewerOutput } from "../authz/reviewer";
 import { HomectlError } from "../types";
 import type { ProviderSpec } from "./ai-providers";
+import { freeChainReviewer } from "./openrouter-free";
 
 const LIST_TIMEOUT_MS = 15_000;
 const TEST_TIMEOUT_MS = 30_000;
@@ -144,7 +145,8 @@ export async function listModels(
   apiKey: string | undefined,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ModelList> {
-  // Decision models publish their models in their docs; there is no list to fetch.
+  // Decision models publish their models in their docs, and the free
+  // OpenRouter chain picks its own; there is no list to fetch.
   if (spec.fixedModels !== undefined)
     return {
       models: spec.fixedModels.map((model) => ({
@@ -223,13 +225,16 @@ export async function testReviewer(
   apiKey: string | undefined,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ verdict: string }> {
-  const reviewer = httpReviewer({
-    url: spec.chatUrl,
-    model,
-    protocol: spec.protocol,
-    getApiKey: async () => apiKey,
-    fetchImpl,
-  });
+  const reviewer =
+    spec.id === "openrouter-free"
+      ? freeChainReviewer({ getApiKey: async () => apiKey, fetchImpl })
+      : httpReviewer({
+          url: spec.chatUrl,
+          model,
+          protocol: spec.protocol,
+          getApiKey: async () => apiKey,
+          fetchImpl,
+        });
   const host = hostOf(spec.chatUrl);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TEST_TIMEOUT_MS);
