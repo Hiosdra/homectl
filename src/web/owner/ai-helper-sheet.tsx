@@ -1,7 +1,8 @@
 // "Connect your AI helper": the onboarding the owner sees when they choose an AI
-// setting but no helper is set up yet. Nothing is saved until the last step, and
+// setting but no helper is set up yet, or when they change the helper. Four
+// short steps (five for Custom): provider, key, model, then test and connect. Nothing is saved until the last step, and
 // Cancel leaves the previous setting as it was. On a phone it fills the screen.
-import { useState } from "react";
+import { useId, useState } from "react";
 import { describeError } from "./api";
 import {
   connectAiHelper,
@@ -11,6 +12,7 @@ import {
   testAiHelper,
 } from "./ai-helper-api";
 import {
+  AUTO_MODEL_TEXT,
   CONFIRM_HELP,
   CUSTOM_BASE_EXAMPLE,
   ENVIRONMENT_KEY_NOTE,
@@ -63,6 +65,7 @@ export function AiHelperSheet({
   onCancel: () => void;
   onConnected: (view: AutoModeView) => void;
 }) {
+  const baseId = useId();
   const [view, setView] = useState(initial);
   const [form, setForm] = useState<ProviderForm>(() => ({
     provider: initial.reviewer.provider ?? "anthropic",
@@ -163,19 +166,25 @@ export function AiHelperSheet({
     form.model.length > 0 &&
     !busy;
 
+  const automatic = form.provider === "openrouter-free";
+  const step = { model: custom ? 4 : 3, finish: custom ? 5 : 4 };
+
   return (
     <Dialog title={SHEET_TITLE} onClose={onCancel} className="ai-helper-sheet">
       <div className="stack">
         <p className="small muted">{SHEET_INTRO}</p>
+        <p className="sheet-now small">
+          <Badge tone={view.reviewer.ready ? "good" : "neutral"}>
+            {view.reviewer.ready ? "Now" : "Not set up"}
+          </Badge>{" "}
+          <span>{statusSentence(view.reviewer)}</span>
+        </p>
         {preset !== undefined ? (
           <p className="small">
             Setting to save: <strong>{presetLabel(preset)}</strong>. Nothing
             changes until you connect.
           </p>
         ) : null}
-        <p className="small">
-          Now: <span>{statusSentence(view.reviewer)}</span>
-        </p>
         {view.reviewer.keyLocked ? (
           <Notice tone="warn">{LOCKED_NOTE}</Notice>
         ) : null}
@@ -183,17 +192,28 @@ export function AiHelperSheet({
         <section aria-labelledby="ai-provider-title">
           <h3 id="ai-provider-title">1. Provider</h3>
           <p className="small muted">{PROVIDER_HELP}</p>
-          <div className="segmented" role="radiogroup" aria-label="Provider">
+          <div
+            className="provider-list"
+            role="radiogroup"
+            aria-label="Provider"
+          >
             {PROVIDER_CHOICES.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 role="radio"
                 aria-checked={form.provider === item.id}
-                className={form.provider === item.id ? "on" : undefined}
+                aria-label={item.label}
+                aria-describedby={`${baseId}-${item.id}`}
+                className={
+                  form.provider === item.id ? "provider-row on" : "provider-row"
+                }
                 onClick={() => chooseProvider(item.id)}
               >
-                {item.label}
+                <span className="provider-name">{item.label}</span>
+                <span id={`${baseId}-${item.id}`} className="provider-blurb">
+                  {item.blurb}
+                </span>
               </button>
             ))}
           </div>
@@ -205,22 +225,22 @@ export function AiHelperSheet({
             <Notice tone="good">{ENVIRONMENT_KEY_NOTE}</Notice>
           ) : null}
           {keySource === "vault" && !replacing ? (
-            <div className="stack">
-              <div className="row">
-                <Badge tone="good">A key is saved</Badge>
-              </div>
-              <div className="row">
-                <button type="button" onClick={() => setReplacing(true)}>
-                  Replace key…
-                </button>
-                <ForgetKey
-                  onForgotten={(next) => {
-                    setView(next);
-                    setReplacing(false);
-                    setTest({ kind: "idle" });
-                  }}
-                />
-              </div>
+            <div className="row">
+              <Badge tone="good">A key is saved</Badge>
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => setReplacing(true)}
+              >
+                Replace key…
+              </button>
+              <ForgetKey
+                onForgotten={(next) => {
+                  setView(next);
+                  setReplacing(false);
+                  setTest({ kind: "idle" });
+                }}
+              />
             </div>
           ) : null}
           {keySource !== "environment" &&
@@ -264,23 +284,28 @@ export function AiHelperSheet({
         ) : null}
 
         <section aria-labelledby="ai-model-title">
-          <h3 id="ai-model-title">{custom ? "4" : "3"}. Model</h3>
-          <ModelPicker
-            list={list}
-            loading={listLoading}
-            error={listError}
-            selected={form.model}
-            onSelect={(model) => update({ model })}
-            onRefresh={() => void refresh()}
-          />
+          <h3 id="ai-model-title">{step.model}. Model</h3>
+          {automatic ? (
+            <p className="small">{AUTO_MODEL_TEXT}</p>
+          ) : (
+            <ModelPicker
+              list={list}
+              loading={listLoading}
+              error={listError}
+              selected={form.model}
+              onSelect={(model) => update({ model })}
+              onRefresh={() => void refresh()}
+            />
+          )}
         </section>
 
-        <section aria-labelledby="ai-test-title">
-          <h3 id="ai-test-title">{custom ? "5" : "4"}. Test</h3>
+        <section aria-labelledby="ai-finish-title">
+          <h3 id="ai-finish-title">{step.finish}. Test and connect</h3>
           <p className="small muted">{TEST_HELP}</p>
           <div className="row">
             <button
               type="button"
+              className={test.kind === "ready" ? undefined : "primary"}
               onClick={() => void runTest()}
               disabled={test.kind === "testing"}
             >
@@ -293,10 +318,6 @@ export function AiHelperSheet({
           {test.kind === "failed" ? (
             <Notice tone="bad">{test.message}</Notice>
           ) : null}
-        </section>
-
-        <section aria-labelledby="ai-confirm-title">
-          <h3 id="ai-confirm-title">{custom ? "6" : "5"}. Confirm</h3>
           <p className="small muted">{CONFIRM_HELP}</p>
           <form
             className="stack"

@@ -358,6 +358,8 @@ export async function task(fn: () => Promise<void>) {
     );
   } finally {
     ui.busy = false;
+    // Redraw, so buttons disabled while the task ran are enabled again.
+    render();
     focusScreen();
   }
 }

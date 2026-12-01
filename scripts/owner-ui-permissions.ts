@@ -48,10 +48,13 @@ export async function runPermissionsWordingScenario(
     await expect(
       page.getByRole("heading", { name: "Who can do what on your machines?" }),
     ).toBeVisible({ timeout: 10_000 });
-    // One plain sentence per assistant and machine, once the broker has answered.
+    // One row per assistant, its machines as chips and short lines, once the
+    // broker has answered.
     await expect(
       page
-        .getByText(/(can look around|asks you before it looks around) on pc/)
+        .getByText(
+          /^(Looks around without asking|Asks you before it looks around)\.$/,
+        )
         .first(),
     ).toBeVisible({ timeout: 10_000 });
 

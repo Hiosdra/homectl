@@ -34,6 +34,29 @@ export const PERMISSIONS_CSS = `
 .status-tile > .badge { flex: none; }
 
 /* On a phone the tag moves under the text; the dot and the icon stay beside it. */
+/* Who can do what: one row per assistant, its machines as chips, two short lines. */
+.who-list > li { align-items: flex-start; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chip { font-family: var(--mono); font-size: 12.5px; padding: 2px 9px; border-radius: var(--r-pill);
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); }
+.fact-lines { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px;
+  font-size: 14px; color: var(--ink-2); }
+.fact { position: relative; padding-left: 18px; }
+.fact::before { content: ""; position: absolute; left: 2px; top: .5em; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--line-strong); }
+.fact.allowed::before { background: var(--ok); }
+.fact.asks::before { background: var(--accent); }
+.fact.blocked::before { background: var(--bad); }
+
+/* A card that is only a disclosure: the whole row is the button, chevron at the end. */
+section.disclosure-card { padding: 0; }
+.disclosure-card > details { margin: 0; }
+.disclosure-card > details > summary { display: flex; width: 100%; justify-content: space-between; margin: 0;
+  padding: 14px 22px; min-height: 56px; color: var(--ink); border-radius: var(--r); }
+.disclosure-card > details > summary:focus-visible { outline-offset: -3px; }
+.disclosure-card > details[open] > summary { border-bottom: 1px solid var(--line); border-radius: var(--r) var(--r) 0 0; }
+.disclosure-card > details > :not(summary) { padding: 16px 22px 20px; }
+
 @media (max-width: 560px) {
   .ladder > li, .status-tile { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; row-gap: 8px; }
   .ladder > li > .badge, .status-tile > .badge { grid-column: 2; justify-self: start; }

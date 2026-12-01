@@ -1,5 +1,6 @@
-// "Who can do what": one plain sentence per assistant and machine, from the
-// broker's own answer for that pair. The check under Details picks the assistant
+// "Who can do what": one row per assistant, its machines as chips, and what it
+// may do there in two short lines, from the broker's own answer for each pair.
+// Machines with the same answer share a row. The check under Details picks the assistant
 // and the machine from lists, so nobody types an identifier.
 import { useEffect, useId, useState } from "react";
 import {
@@ -12,7 +13,13 @@ import {
 } from "./api";
 import { assistantLabels } from "./assistant-labels";
 import { effectLabel } from "./permissions-copy";
-import { pairSentence, ruleCovers } from "./policy-sentences";
+import { Icon } from "./icons";
+import {
+  LOOK_LINE,
+  type PairFacts,
+  pairFacts,
+  ruleCovers,
+} from "./policy-sentences";
 import { Badge, Field, MachineText, Notice } from "./ui";
 
 export function activeClients(clients: ClientView[]): ClientView[] {
@@ -32,7 +39,34 @@ function pairsOf(clients: ClientView[]) {
   );
 }
 
-type Row = { key: string; text: string; machine: string };
+// One assistant and the machines that get the same answer. An assistant with
+// different answers on different machines has one group per answer.
+type Group = {
+  key: string;
+  name: string;
+  machines: string[];
+  facts?: PairFacts;
+};
+
+function groupsOf(
+  pairs: { client: ClientView; machine: string; facts?: PairFacts }[],
+  labels: Record<string, string>,
+): Group[] {
+  const groups = new Map<string, Group>();
+  for (const { client, machine, facts } of pairs) {
+    const key = `${client.id}|${JSON.stringify(facts ?? null)}`;
+    const group = groups.get(key);
+    if (group) group.machines.push(machine);
+    else
+      groups.set(key, {
+        key,
+        name: labels[client.id] ?? client.id,
+        machines: [machine],
+        facts,
+      });
+  }
+  return [...groups.values()];
+}
 
 export function WhoCanDo({
   policy,
@@ -43,42 +77,30 @@ export function WhoCanDo({
   clients: ClientView[];
   reviewerReady: boolean;
 }) {
-  const [rows, setRows] = useState<Row[] | undefined>();
+  const [groups, setGroups] = useState<Group[] | undefined>();
 
   useEffect(() => {
     let current = true;
-    setRows(undefined);
+    setGroups(undefined);
     const labels = namesOf(clients);
     Promise.all(
-      pairsOf(clients).map(async ({ client, machine }): Promise<Row> => {
-        const name = labels[client.id] ?? client.id;
-        const key = `${client.id}@${machine}`;
+      pairsOf(clients).map(async ({ client, machine }) => {
         try {
           const view = await ownerCall<EffectiveView>(
             "/v1/owner/policy/explain",
             { client: client.id, host: machine },
           );
           return {
-            key,
+            client,
             machine,
-            text: pairSentence({
-              name,
-              machine,
-              view,
-              rules: policy.rules,
-              reviewerReady,
-            }),
+            facts: pairFacts({ view, rules: policy.rules, reviewerReady }),
           };
         } catch {
-          return {
-            key,
-            machine,
-            text: `${name} could not be checked on ${machine} just now.`,
-          };
+          return { client, machine };
         }
       }),
-    ).then((result) => {
-      if (current) setRows(result);
+    ).then((pairs) => {
+      if (current) setGroups(groupsOf(pairs, labels));
     });
     return () => {
       current = false;
@@ -92,18 +114,47 @@ export function WhoCanDo({
         will appear here.
       </p>
     );
-  if (rows === undefined) return <p className="muted">Checking…</p>;
-  if (rows.length === 0)
+  if (groups === undefined) return <p className="muted">Checking…</p>;
+  if (groups.length === 0)
     return (
       <p className="muted">
         Your assistants are not allowed on any machine yet.
       </p>
     );
   return (
-    <ul className="plain-list">
-      {rows.map((row) => (
-        <li key={row.key}>
-          <MachineText text={row.text} machines={[row.machine]} />
+    <ul className="grouped who-list">
+      {groups.map((group) => (
+        <li key={group.key}>
+          <span className="tile-icon" aria-hidden="true">
+            <Icon name="bot" />
+          </span>
+          <span className="grouped-text">
+            <strong>{group.name}</strong>
+            <span className="chips" aria-label="Machines">
+              {group.machines.map((machine) => (
+                <code key={machine} className="chip">
+                  {machine}
+                </code>
+              ))}
+            </span>
+            {group.facts ? (
+              <ul className="fact-lines">
+                <li className={`fact ${group.facts.look}`}>
+                  {LOOK_LINE[group.facts.look]}
+                </li>
+                <li className="fact">{group.facts.changes}</li>
+                {group.facts.blockedChanges ? (
+                  <li className="fact blocked">
+                    Some changes are blocked by your rules.
+                  </li>
+                ) : null}
+              </ul>
+            ) : (
+              <span className="small muted">
+                Could not be checked just now.
+              </span>
+            )}
+          </span>
         </li>
       ))}
     </ul>

@@ -244,7 +244,7 @@ export function PolicyScreen({
         <AskLadder />
       </section>
 
-      <section aria-labelledby="details-title">
+      <section aria-labelledby="details-title" className="disclosure-card">
         <details className="details">
           <summary id="details-title">Details</summary>
           <div className="stack">
