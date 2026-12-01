@@ -132,16 +132,16 @@ export class AiHelperRoutes implements RouteExtension {
     }
   }
 
-  // A key typed into this form is for this request. An existing key may only
-  // be sent to the currently configured provider and chat endpoint.
+  // A key typed into this form is for this request. A saved key may only be
+  // sent to the chat address it was saved for, so "OpenRouter" and "OpenRouter,
+  // always free" share one key, and no other provider ever sees it.
   private async keyFor(
     request: ProviderRequest,
     spec: ProviderSpec,
     settings: ReviewerSettings,
   ): Promise<string | undefined> {
     const matches =
-      providerOf(settings) === request.provider &&
-      settings.endpoint === spec.chatUrl;
+      providerOf(settings) !== undefined && settings.endpoint === spec.chatUrl;
     const key =
       request.apiKey ??
       (matches
@@ -157,6 +157,9 @@ export class AiHelperRoutes implements RouteExtension {
 
   private async models(request: ProviderRequest) {
     const spec = providerSpec(request.provider, request.baseUrl);
+    // A fixed list needs no key and no network call.
+    if (spec.fixedModels !== undefined)
+      return listModels(spec, undefined, this.fetchImpl);
     const key = await this.keyFor(
       request,
       spec,

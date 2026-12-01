@@ -7,6 +7,7 @@ import { AI_HELPER_CSS } from "./css-ai-helper";
 import { COMPONENTS_CSS } from "./css-components";
 import { LAYOUT_CSS } from "./css-layout";
 import { MACHINES_CSS } from "./css-machines";
+import { PERMISSIONS_CSS } from "./css-permissions";
 import { SETUP_CSS } from "./css-setup";
 import { TOKENS_CSS } from "./design-tokens";
 
@@ -33,6 +34,7 @@ export const OWNER_CSS = [
   COMPONENTS_CSS,
   LAYOUT_CSS,
   AI_HELPER_CSS,
+  PERMISSIONS_CSS,
   MACHINES_CSS,
   SETUP_CSS,
   AGENT_SETUP_CSS,

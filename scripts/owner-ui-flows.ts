@@ -123,7 +123,7 @@ export async function runRememberScenario(
       .getByRole("button", { name: "Permissions", exact: true })
       .click();
     const rule = page
-      .locator("tr")
+      .locator("li.rule-row")
       .filter({ hasText: `the exact command "systemctl restart ${label}"` });
     await expect(rule).toHaveCount(1);
     await expect(rule).toContainText("Allowed without asking");

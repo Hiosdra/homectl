@@ -115,12 +115,19 @@ export async function runAutoModeScenario(
       .getByRole("button", { name: "Permissions", exact: true })
       .click();
 
-    // The AI helper section belongs to the AI choices. The saved "Ask me first"
-    // hides it; choosing an AI choice shows it. Choosing is not saving.
+    // The AI helper section is always on screen, with what is connected and
+    // one button to change it. Under "Ask me first" it says it is not used;
+    // choosing an AI choice says what it may do. Choosing is not saving.
     const section = page.getByRole("region", { name: "The AI helper" });
-    await expect(section).toBeHidden();
-    await page.getByLabel(/AI helps with small fixes/).check();
     await expect(section).toBeVisible({ timeout: 10_000 });
+    await expect(section.getByText(/^Not used now./)).toBeVisible();
+    await expect(
+      section.getByRole("button", { name: /AI helper$/ }),
+    ).toBeVisible();
+    await page.getByLabel(/AI helps with small fixes/).check();
+    await expect(
+      section.getByText(/^With this level, the AI helper may:/),
+    ).toBeVisible();
 
     // What the owner is told: the helper's answer is not an approval, and
     // requests that need the owner password always wait.
@@ -153,8 +160,9 @@ export async function runAutoModeScenario(
     await expect(
       section.getByLabel("What the AI helper may decide"),
     ).toBeHidden();
+    // Nothing to save yet, so there is no save button.
     const save = section.getByRole("button", { name: "Save changes" });
-    await expect(save).toBeDisabled();
+    await expect(save).toHaveCount(0);
 
     // A new address needs the owner password. The first try carries none; the
     // panel asks for it after the refusal.
