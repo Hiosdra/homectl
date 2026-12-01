@@ -10,6 +10,7 @@ import { handler } from "../src/broker/server";
 import { BrokerStore } from "../src/broker/store";
 import { loadOrCreateDeviceKey } from "../src/control/device-key";
 import type { ClientIdentity } from "../src/control/types";
+import { WHY } from "./request-context-fixture";
 
 const PANEL = "http://127.0.0.1:7448";
 const TOKEN = `hct_${"a".repeat(43)}`;
@@ -104,7 +105,7 @@ describe("agent routes", () => {
   test("exec with wait returns the finished result", async () => {
     const res = await call(
       "/v1/exec",
-      { host: "nas", argv: ["uptime"], waitMs: 2000 },
+      { ...WHY, host: "nas", argv: ["uptime"], waitMs: 2000 },
       agentAuth,
     );
     expect(await res.json()).toMatchObject({
@@ -117,7 +118,7 @@ describe("agent routes", () => {
     const run = (await (
       await call(
         "/v1/exec",
-        { host: "nas", argv: ["uptime"], waitMs: 2000 },
+        { ...WHY, host: "nas", argv: ["uptime"], waitMs: 2000 },
         agentAuth,
       )
     ).json()) as { id: string };
@@ -160,7 +161,7 @@ describe("agent routes", () => {
   });
 
   test("errors map to HTTP status without stack traces", async () => {
-    const res = await call("/v1/exec", { host: "nas" }, agentAuth);
+    const res = await call("/v1/exec", { ...WHY, host: "nas" }, agentAuth);
     expect(res.status).toBe(400);
     expect(JSON.stringify(await res.json())).not.toMatch(/\sat \S+ \(/);
   });
@@ -236,7 +237,7 @@ describe("owner routes", () => {
     const tab = { cookie, origin: PANEL, "x-homectl-tab": tabProof };
     const requested = await call(
       "/v1/exec",
-      { host: "nas", argv: ["rm", "-rf", "/srv/tab-test"] },
+      { ...WHY, host: "nas", argv: ["rm", "-rf", "/srv/tab-test"] },
       agentAuth,
     );
     const operation = (await requested.json()) as {
@@ -333,7 +334,7 @@ describe("owner routes", () => {
     const planned = (await (
       await call(
         "/v1/exec",
-        { host: "nas", argv: ["systemctl", "restart", "nginx"] },
+        { ...WHY, host: "nas", argv: ["systemctl", "restart", "nginx"] },
         agentAuth,
       )
     ).json()) as { id: string; fingerprint: string; state: string };
@@ -362,7 +363,7 @@ describe("owner routes", () => {
     const planned = (await (
       await call(
         "/v1/exec",
-        { host: "nas", argv: ["rm", "-rf", "/srv/x"] },
+        { ...WHY, host: "nas", argv: ["rm", "-rf", "/srv/x"] },
         agentAuth,
       )
     ).json()) as { id: string; fingerprint: string };
@@ -389,7 +390,7 @@ describe("owner routes", () => {
     const planned = (await (
       await call(
         "/v1/exec",
-        { host: "nas", argv: ["systemctl", "restart", "x"] },
+        { ...WHY, host: "nas", argv: ["systemctl", "restart", "x"] },
         agentAuth,
       )
     ).json()) as { id: string; fingerprint: string };

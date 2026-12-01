@@ -16,6 +16,7 @@ import {
   VERIFY_USAGE,
 } from "../src/cli/verify-command";
 import { HomectlError } from "../src/types";
+import { WHY_FLAGS } from "./request-context-fixture";
 
 let dir: string;
 let stop: (() => Promise<void>) | undefined;
@@ -176,7 +177,9 @@ describe("verify against the daemon", () => {
     const { inventoryPath } = await boot();
     const cli = cliFor(inventoryPath);
 
-    expect(await cli.run(["exec", "pc", "--", "hostname"])).toBe(0);
+    expect(await cli.run(["exec", "pc", ...WHY_FLAGS, "--", "hostname"])).toBe(
+      0,
+    );
     const id = operationId(cli.seen);
 
     const reported = cliFor(inventoryPath);

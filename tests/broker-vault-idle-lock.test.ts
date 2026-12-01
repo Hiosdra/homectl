@@ -13,6 +13,7 @@ import { compatPaths, type Endpoint } from "../src/broker/paths";
 import type { OperationView } from "../src/broker/types";
 import { saveInventory } from "../src/inventory";
 import { createDatabase, passwordSource } from "../src/vault";
+import { WHY } from "./request-context-fixture";
 
 const PASSWORD = "idle lock fixture password";
 const SMALL = { memory: 1024, iterations: 1, parallelism: 1 };
@@ -118,7 +119,7 @@ test("pending approvals survive an automatic idle lock but require fresh owner s
 
   const queued = await callBroker<OperationView>(
     "/v1/exec",
-    { host: "web", argv: ["systemctl", "--user", "restart", "app"] },
+    { ...WHY, host: "web", argv: ["systemctl", "--user", "restart", "app"] },
     agent,
   );
   expect(queued.state).toBe("awaiting-approval");
@@ -128,7 +129,7 @@ test("pending approvals survive an automatic idle lock but require fresh owner s
   // Safe auto-approved work triggers the lock check and fails while locked.
   const blocked = await callBroker<OperationView>(
     "/v1/exec",
-    { host: "web", argv: ["uptime"], waitMs: 5000 },
+    { ...WHY, host: "web", argv: ["uptime"], waitMs: 5000 },
     agent,
   );
   expect(blocked.state).toBe("failed");
@@ -195,7 +196,7 @@ test("absolute vault TTL expiry still cancels pending approvals", async () => {
 
   const queued = await callBroker<OperationView>(
     "/v1/exec",
-    { host: "web", argv: ["systemctl", "--user", "restart", "app"] },
+    { ...WHY, host: "web", argv: ["systemctl", "--user", "restart", "app"] },
     agent,
   );
   expect(queued.state).toBe("awaiting-approval");
@@ -204,7 +205,7 @@ test("absolute vault TTL expiry still cancels pending approvals", async () => {
   fixture.advance(3 * 60 * 60_000);
   const blocked = await callBroker<OperationView>(
     "/v1/exec",
-    { host: "web", argv: ["uptime"], waitMs: 5000 },
+    { ...WHY, host: "web", argv: ["uptime"], waitMs: 5000 },
     agent,
   );
   expect(blocked.state).toBe("failed");

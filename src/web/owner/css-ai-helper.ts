@@ -10,8 +10,21 @@ export const AI_HELPER_CSS = `
   .dialog-backdrop > .ai-helper-sheet { height: auto; max-height: 90vh; max-width: 640px;
     border-radius: var(--r-lg); padding-top: 24px; }
 }
-.ai-helper-sheet h3 { font-size: 16px; margin-top: 18px; }
-.ai-helper-sheet section + section { border-top: 1px solid var(--line); padding-top: 4px; }
+/* The steps are flat, split by a hairline: no card inside the dialog's card. */
+.ai-helper-sheet section { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; margin: 0; }
+.ai-helper-sheet section + section { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 18px; }
+.ai-helper-sheet h3 { font-size: 16px; margin: 0 0 6px; }
+.sheet-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Providers: a compact list, each with its name and one line on what it is. */
+.provider-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 10px; }
+.provider-row { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px;
+  text-align: left; padding: 10px 14px; min-height: 0; font-weight: 400; }
+.provider-name { font-weight: 650; }
+.provider-blurb { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+.provider-row.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft);
+  color: var(--accent-soft-ink); }
+.provider-row.on .provider-blurb { color: var(--accent-soft-ink); }
 .sheet-actions { justify-content: flex-end; }
 
 .segmented { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

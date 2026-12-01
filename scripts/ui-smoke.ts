@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, expect } from "@playwright/test";
+import { expect as baseExpect, chromium } from "@playwright/test";
 import { loadOrCreateDeviceKey } from "../src/control/device-key";
 import {
   applyClient,
@@ -27,6 +27,9 @@ import {
   verifySavedCommandEditor,
 } from "./ui-smoke-steps";
 import { driveOnboarding, verifyUnlock } from "./ui-smoke-onboarding";
+
+// Slow server work (key derivation, Windows ACLs) can exceed the 5 s default.
+const expect = baseExpect.configure({ timeout: 15_000 });
 
 const root = await mkdtemp(join(tmpdir(), "hcui-"));
 const inventory = join(root, "inventory.yaml");
@@ -370,6 +373,7 @@ try {
   const proposed = await running.hub.preview(peerId, records);
   await page.getByRole("button", { name: "Refresh", exact: true }).click();
   await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByText("Legacy · demo", { exact: true })).toBeVisible();
   await page
     .getByRole("button", { name: "Compare", exact: true })
     .first()
@@ -497,7 +501,9 @@ try {
     .locator("#sync-form")
     .getByRole("button", { name: "Close", exact: true })
     .click();
-  expect(running.hub.pending.has(proposed.id)).toBe(false);
+  // Close cancels and refreshes; wait for both before the next form.
+  await expect.poll(() => running.hub.pending.has(proposed.id)).toBe(false);
+  await expect(page.locator("#sync-form")).toHaveCount(0);
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByLabel(/^Device name$/).fill("Linux demo renamed");
   await page.getByRole("button", { name: "Save name" }).click();

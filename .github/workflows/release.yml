@@ -13,7 +13,38 @@ permissions:
   contents: read
 
 jobs:
+  # Bun embeds the Windows icon only when it compiles on Windows, so the Windows
+  # archive is built here and the Linux job below copies it into the release.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/build-release.ts windows-x64
+
+      - name: Smoke-test the windows-x64 executable
+        shell: bash
+        run: |
+          mkdir -p smoke
+          unzip -q dist/homectl-*-windows-x64.zip -d smoke
+          exe="$(ls -d smoke/homectl-*-windows-x64)/home-ctl.exe"
+          "$exe" help
+          status=0
+          "$exe" __internal bogus || status=$?
+          test "$status" -eq 2
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64
+          path: dist/*.zip
+
   build:
+    needs: windows
     runs-on: ubuntu-latest
     # Attestations need an OIDC token and write access to the attestation store; the
     # publish job below still holds the only contents: write.
@@ -46,7 +77,14 @@ jobs:
       - run: bun run lint
       - run: bun test
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x64
+          path: prebuilt
+
       - run: bun scripts/build-release.ts
+        env:
+          HOMECTL_PREBUILT_DIR: prebuilt
 
       # nfpm is pinned and its archive is checked against the official checksum before use.
       - name: Install nfpm 2.49.0

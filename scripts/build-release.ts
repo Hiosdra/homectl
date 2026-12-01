@@ -3,7 +3,11 @@
 // first and the committed placeholder in src/web/embedded.ts is restored after.
 //   bun scripts/build-release.ts            all targets
 //   bun scripts/build-release.ts linux-x64  one target (for local checks)
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+// Bun embeds the Windows icon (assets/homectl.ico) only when it compiles on Windows.
+// A Linux release build therefore takes the Windows archive from a Windows job:
+// with HOMECTL_PREBUILT_DIR set, an archive already in that folder is copied
+// instead of compiled.
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
@@ -28,6 +32,8 @@ const targets = [
 ];
 
 const only = process.argv[2];
+const prebuilt = process.env.HOMECTL_PREBUILT_DIR;
+const onWindows = process.platform === "win32";
 const selected = only ? targets.filter((t) => t.name === only) : targets;
 if (selected.length === 0) throw new Error(`Unknown target: ${only}`);
 
@@ -45,6 +51,21 @@ try {
   await run([process.execPath, "scripts/build-panel.ts"]);
   for (const t of selected) {
     const folder = `homectl-${version}-${t.name}`;
+    const ready = prebuilt ? join(prebuilt, `${folder}.zip`) : "";
+    if (ready && (await Bun.file(ready).exists())) {
+      const archive = join(dist, `${folder}.zip`);
+      await copyFile(ready, archive);
+      archives.push(archive);
+      console.log(`copied prebuilt ${folder}`);
+      continue;
+    }
+    if (t.exe === ".exe" && !onWindows) {
+      // A release build sets HOMECTL_PREBUILT_DIR and must not ship an icon-less build.
+      if (prebuilt) throw new Error(`${ready} is missing`);
+      console.warn(
+        `warning: ${folder} is built off Windows, so it has no icon`,
+      );
+    }
     const binary = join(stage, folder, `home-ctl${t.exe}`);
     await mkdir(join(stage, folder), { recursive: true });
     await run([
@@ -55,6 +76,9 @@ try {
       "src/cli/main.ts",
       "--outfile",
       binary,
+      ...(t.exe === ".exe" && onWindows
+        ? ["--windows-icon=assets/homectl.ico"]
+        : []),
     ]);
     if (t.exe === "") {
       const archive = join(dist, `${folder}.tar.gz`);
@@ -70,7 +94,21 @@ try {
       archives.push(archive);
     } else {
       const archive = join(dist, `${folder}.zip`);
-      await run(["zip", "-qr", archive, folder], stage);
+      // Windows has no zip command; its bundled bsdtar writes zip archives with -a.
+      const zip = onWindows
+        ? [
+            join(
+              process.env.SystemRoot ?? "C:\\Windows",
+              "System32",
+              "tar.exe",
+            ),
+            "-a",
+            "-cf",
+            archive,
+            folder,
+          ]
+        : ["zip", "-qr", archive, folder];
+      await run(zip, stage);
       archives.push(archive);
     }
     console.log(`built ${folder}`);

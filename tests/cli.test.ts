@@ -4,10 +4,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readLocalCommandHistory } from "../src/command-history";
-import { cleanEnv } from "../src/credentials";
 import { saveInventory } from "../src/inventory";
 import { planExecution } from "../src/policies";
 import type { Machine } from "../src/types";
+import { isolatedEnv } from "./isolated-env";
 
 const cli = join(import.meta.dir, "../src/cli/main.ts");
 const machine: Machine = {
@@ -21,7 +21,7 @@ async function fixture() {
   await saveInventory(path, { version: 1, machines: { example: machine } });
   return path;
 }
-async function invoke(args: string[], env = cleanEnv()) {
+async function invoke(args: string[], env = isolatedEnv()) {
   const child = Bun.spawn([process.execPath, cli, ...args], {
     env,
     stdout: "pipe",
@@ -343,7 +343,7 @@ test("all SSH addresses regenerate from current inventory before diagnostics", a
       },
     },
   });
-  const env = cleanEnv();
+  const env = isolatedEnv();
   await invoke(["doctor", "--inventory", path, "--json"], {
     ...env,
     PATH: `${toolsDir}:${env.PATH ?? ""}`,

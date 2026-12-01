@@ -31,6 +31,9 @@ export interface ReviewerInput {
 
 export interface Reviewer {
   id: string;
+  // How long this reviewer may take; a reviewer that tries several models
+  // needs longer than the single-call default.
+  timeoutMs?: number;
   review(input: ReviewerInput, signal: AbortSignal): Promise<unknown>;
 }
 

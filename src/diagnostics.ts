@@ -26,7 +26,7 @@ export function probeFailureMessage(result?: ProcessResult) {
     return "The SSH account has no home directory. On UGREEN UGOS Pro, enable Personal Folder in Control Panel > User; do not remove immutable protection from /home. Have the administrator verify home ownership and permissions before installing the public key.";
 
   if (/homectl ssh session (?:is locked|expired)/.test(output))
-    return "The homectl SSH session is locked or expired. Run `home-ctl session unlock` in your private terminal, then retry.";
+    return "This command used the local SSH session on this computer, and it is locked or expired. Unlocking in the homectl panel does not open it: that unlocks the broker. Assistants should use the broker (the homectl MCP tools or `home-ctl exec`); if those say the assistant is not connected, reconnect it in the panel under Assistants. To use the local session anyway, run `home-ctl session unlock` in your private terminal.";
 
   if (
     /remote host identification has changed|host key verification failed|offending .* key/.test(

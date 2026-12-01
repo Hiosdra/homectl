@@ -1,5 +1,7 @@
-// The AI helper section under Permissions: how far the helper may go and (under
-// Advanced) where it answers. The helper's answer is never a human approval, and
+// The AI helper section under Permissions. It is always shown: what is
+// connected and whether it is ready sit at the top with one button to set it up
+// or change it, and a line says whether the chosen level uses it. The address
+// and model can also be typed under Advanced. The helper's answer is never a human approval, and
 // requests that need the owner password always wait for the owner. The three
 // choices on Permissions set the helper's level; the raw mode and authority are shown
 // as controls only for a custom setting. The form opens on the saved settings; the
@@ -31,6 +33,7 @@ import {
   statusSentence,
 } from "./ai-helper-copy";
 import { ForgetKey } from "./ai-helper-forget";
+import { Icon } from "./icons";
 import { Badge, Field, Notice, PasswordStep } from "./ui";
 
 type Load =
@@ -44,6 +47,7 @@ export function AutoModeSection({
   onSaved,
   onConnectHelper,
   custom = false,
+  inUse = true,
 }: {
   onError: (error: unknown) => unknown;
   // Called after a saved change, so the Permissions summary is read again.
@@ -53,6 +57,8 @@ export function AutoModeSection({
   // A setting none of the three choices matches: only then are the raw mode and
   // authority shown as controls.
   custom?: boolean;
+  // Whether the level on screen lets the helper decide anything.
+  inUse?: boolean;
 }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   useEffect(() => {
@@ -75,12 +81,10 @@ export function AutoModeSection({
   return (
     <section aria-labelledby="ai-helper-heading">
       <h3 id="ai-helper-heading">The AI helper</h3>
-      <Notice>
-        The AI helper&apos;s answer is not your approval. It decides only within
-        what you allow, and only for requests no saved rule already covers.
-        Requests that need your owner password always wait for you, whatever the
-        helper says.
-      </Notice>
+      <p className="small muted">
+        An optional AI that answers routine requests for you, within the level
+        you chose above.
+      </p>
       {load.state === "loading" ? <p className="muted">Checking…</p> : null}
       {load.state === "absent" ? (
         <p className="small muted">
@@ -96,6 +100,7 @@ export function AutoModeSection({
           key={load.view.revision}
           initial={load.view}
           custom={custom}
+          inUse={inUse}
           onError={onError}
           onSaved={onSaved}
           onConnectHelper={onConnectHelper}
@@ -108,12 +113,14 @@ export function AutoModeSection({
 function AutoModeEditor({
   initial,
   custom,
+  inUse,
   onError,
   onSaved,
   onConnectHelper,
 }: {
   initial: AutoModeView;
   custom: boolean;
+  inUse: boolean;
   onError: (error: unknown) => unknown;
   onSaved?: () => void;
   onConnectHelper?: () => void;
@@ -173,26 +180,75 @@ function AutoModeEditor({
   return (
     <div className="stack">
       {notice ? <Notice tone="good">{notice}</Notice> : null}
-      <dl>
-        {custom ? (
-          <>
-            <dt>Setting</dt>
-            <dd>
-              <Badge tone={view.mode === "auto" ? "warn" : "neutral"}>
-                {modeLabel(view.mode)}
-              </Badge>
-            </dd>
-          </>
+      <div className="status-tile">
+        <span className="tile-icon" aria-hidden="true">
+          <Icon name="bot" />
+        </span>
+        <span className="tile-text">
+          <span className="tile-title">
+            {reviewer.provider === undefined
+              ? "No AI helper connected"
+              : providerLabel(reviewer.provider)}
+          </span>
+          <span
+            className={
+              reviewer.model === undefined ? "tile-sub" : "tile-sub mono"
+            }
+          >
+            {reviewer.model === undefined
+              ? "Connect one to let it answer routine requests."
+              : reviewer.model}
+          </span>
+        </span>
+        <Badge
+          tone={
+            reviewer.ready ? "good" : reviewer.keyLocked ? "warn" : "neutral"
+          }
+        >
+          {reviewer.ready
+            ? "Ready"
+            : reviewer.keyLocked
+              ? "Locked"
+              : "Not set up"}
+        </Badge>
+      </div>
+      <div className="row">
+        <button
+          type="button"
+          className={reviewer.ready ? undefined : "primary"}
+          onClick={onConnectHelper}
+          disabled={onConnectHelper === undefined}
+        >
+          {reviewer.ready ? "Change AI helper" : "Set up AI helper"}
+        </button>
+        {reviewer.keySource === "vault" ? (
+          <ForgetKey
+            onForgotten={(next) => {
+              setView(next);
+              setDraft(draftOf(next));
+            }}
+          />
         ) : null}
-        <dt>The AI helper may</dt>
-        <dd>{authorityLabel(reviewer.authority)}.</dd>
-        <dt>AI helper ready</dt>
-        <dd>
-          <Badge tone={reviewer.ready ? "good" : "neutral"}>
-            {reviewer.ready ? "Yes" : "Not yet"}
+      </div>
+      <p className="small">
+        {inUse
+          ? `With this level, the AI helper may: ${authorityLabel(reviewer.authority)}.`
+          : "Not used now. With “Ask me first”, only you and your saved rules decide. Choose an AI level above to use it."}
+      </p>
+      {custom ? (
+        <p className="small">
+          Setting:{" "}
+          <Badge tone={view.mode === "auto" ? "warn" : "neutral"}>
+            {modeLabel(view.mode)}
           </Badge>
-        </dd>
-      </dl>
+        </p>
+      ) : null}
+      <p className="small muted">
+        The AI helper&apos;s answer is not your approval. It decides only within
+        what you allow, and only for requests no saved rule already covers.
+        Requests that need your owner password always wait for you, whatever the
+        helper says.
+      </p>
 
       <form className="stack" onSubmit={submit}>
         {custom ? (
@@ -251,28 +307,9 @@ function AutoModeEditor({
               The address and model name only matter when the AI helper answers.
               The key is kept in your encrypted vault. It is never shown here.
             </p>
-            <div className="stack">
-              <p>
-                <strong>AI helper:</strong> {statusSentence(reviewer)}
-              </p>
-              <div className="row">
-                <button
-                  type="button"
-                  onClick={onConnectHelper}
-                  disabled={onConnectHelper === undefined}
-                >
-                  {reviewer.ready ? "Change AI helper" : "Connect AI helper"}
-                </button>
-                {reviewer.keySource === "vault" ? (
-                  <ForgetKey
-                    onForgotten={(next) => {
-                      setView(next);
-                      setDraft(draftOf(next));
-                    }}
-                  />
-                ) : null}
-              </div>
-            </div>
+            <p>
+              <strong>AI helper:</strong> {statusSentence(reviewer)}
+            </p>
             <dl>
               <dt>Current provider</dt>
               <dd>{providerLabel(reviewer.provider)}</dd>
@@ -353,19 +390,18 @@ function AutoModeEditor({
           </Notice>
         ) : null}
         {error ? <Notice tone="bad">{error}</Notice> : null}
-        <div className="row">
-          <button
-            type="submit"
-            className="primary"
-            disabled={busy || !change || (needsPassword && !password)}
-          >
-            {needsPassword ? "Confirm and save" : "Save changes"}
-          </button>
-        </div>
-        {!change && !busy ? (
-          <p className="small muted" role="note">
-            Change the address, the model or the setting above to save.
-          </p>
+        {/* The save button appears only when there is something to save (or
+            for a custom setting, whose controls are always on screen). */}
+        {custom || change || needsPassword || busy ? (
+          <div className="row">
+            <button
+              type="submit"
+              className="primary"
+              disabled={busy || !change || (needsPassword && !password)}
+            >
+              {needsPassword ? "Confirm and save" : "Save changes"}
+            </button>
+          </div>
         ) : null}
       </form>
     </div>

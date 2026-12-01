@@ -8,7 +8,12 @@ import { readFile, writeFile } from "node:fs/promises";
 import { httpReviewer, type Reviewer } from "../authz";
 import { atomicReplace } from "../platform";
 import { HomectlError } from "../types";
-import { type AiProvider, isAiProvider } from "./ai-providers";
+import {
+  type AiProvider,
+  isAiProvider,
+  providerProtocol,
+} from "./ai-providers";
+import { freeChainReviewer } from "./openrouter-free";
 
 export const REVIEWER_PROVIDER = "openai-compatible";
 export const REVIEWER_API_KEY_ENV = "HOMECTL_REVIEWER_API_KEY";
@@ -174,15 +179,17 @@ export function reviewerFrom(
     return undefined;
   const provider = providerOf(settings) ?? "custom";
   const fromEnv = environmentReviewerKey(env, settings);
+  const getApiKey = async () => {
+    const key = fromEnv ?? (await readVault?.());
+    if (key === undefined && provider !== "custom")
+      throw new HomectlError(5, NO_KEY_MESSAGE);
+    return key;
+  };
+  if (provider === "openrouter-free") return freeChainReviewer({ getApiKey });
   return httpReviewer({
     url: settings.endpoint,
     model: settings.model,
-    protocol: provider === "anthropic" ? "anthropic-messages" : "openai-chat",
-    getApiKey: async () => {
-      const key = fromEnv ?? (await readVault?.());
-      if (key === undefined && provider !== "custom")
-        throw new HomectlError(5, NO_KEY_MESSAGE);
-      return key;
-    },
+    protocol: providerProtocol(provider),
+    getApiKey,
   });
 }

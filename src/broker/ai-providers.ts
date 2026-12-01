@@ -1,15 +1,25 @@
 // The AI helper's providers (0.3 onboarding). The broker talks to the provider;
 // the browser never does. Each provider has a fixed chat address and a model
 // list address. Custom takes a base address from the owner (Ollama, LM Studio
-// or any OpenAI-compatible server) and works without a key.
+// or any OpenAI-compatible server) and works without a key. TypeSafe (Jev) and
+// Perplexity (Decider) are decision models: they pick allow, deny or ask with a
+// probability instead of writing text, and offer a fixed set of models.
 import { HomectlError } from "../types";
 import type { ReviewerProtocol } from "../authz/http-reviewer";
 import { parseEndpoint } from "../authz/http-reviewer";
+import {
+  FREE_CHAT_URL,
+  FREE_MODELS_URL,
+  OPENROUTER_FREE_MODEL,
+} from "./openrouter-free";
 
 export const AI_PROVIDERS = [
   "anthropic",
   "openai",
   "openrouter",
+  "typesafe",
+  "perplexity",
+  "openrouter-free",
   "custom",
 ] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
@@ -22,9 +32,15 @@ export interface ProviderSpec {
   // Full address that lists the models the provider offers.
   modelsUrl: string;
   keyRequired: boolean;
-  // Only Anthropic has a default; for the others the owner picks a model.
+  // Only Anthropic and the decision models have a default; for the others the
+  // owner picks a model.
   defaultModel?: string;
+  // Decision models list their models in their docs, not through an API.
+  fixedModels?: readonly { id: string; name: string; description: string }[];
 }
+
+// The providers, as words for a refusal message.
+export const PROVIDER_LIST = `${AI_PROVIDERS.slice(0, -1).join(", ")} or custom`;
 
 export function isAiProvider(value: unknown): value is AiProvider {
   return (
@@ -91,6 +107,74 @@ export function providerSpec(
         modelsUrl: "https://openrouter.ai/api/v1/models",
         keyRequired: true,
       };
+    case "typesafe":
+      return {
+        id: provider,
+        protocol: "decisions",
+        chatUrl: "https://api.typesafe.ai/v1/systemone",
+        modelsUrl: "https://api.typesafe.ai/v1/models",
+        keyRequired: true,
+        defaultModel: "jev-latest",
+        fixedModels: [
+          {
+            id: "jev-latest",
+            name: "Jev (latest)",
+            description: "TypeSafe's current Jev decision model.",
+          },
+          {
+            id: "jev-1.14.0",
+            name: "Jev 1.14.0",
+            description:
+              "Pinned version, so decisions stay the same over time.",
+          },
+        ],
+      };
+    case "perplexity":
+      return {
+        id: provider,
+        protocol: "decisions",
+        chatUrl: "https://api.perplexity.ai/v1/decisions",
+        modelsUrl: "https://api.perplexity.ai/v1/decisions",
+        keyRequired: true,
+        defaultModel: "pplx-decider-latest",
+        fixedModels: [
+          {
+            id: "pplx-decider-latest",
+            name: "Decider (latest)",
+            description: "Perplexity's current 27B decision model.",
+          },
+          {
+            id: "pplx-decider-flash-latest",
+            name: "Decider Flash (latest)",
+            description: "Smaller and faster 4B decision model.",
+          },
+          {
+            id: "pplx-decider-v1.3",
+            name: "Decider v1.3",
+            description:
+              "Pinned version, so decisions stay the same over time.",
+          },
+        ],
+      };
+    case "openrouter-free":
+      // The key is bound to the chat address, the same one plain OpenRouter
+      // uses; the chain also posts decisions to openrouter.ai.
+      return {
+        id: provider,
+        protocol: "openai-chat",
+        chatUrl: FREE_CHAT_URL,
+        modelsUrl: FREE_MODELS_URL,
+        keyRequired: true,
+        defaultModel: OPENROUTER_FREE_MODEL,
+        fixedModels: [
+          {
+            id: OPENROUTER_FREE_MODEL,
+            name: "Automatic, free models only",
+            description:
+              "Free decision models first, then free chat models. Moves to the next one when a model does not answer or answers in the wrong format.",
+          },
+        ],
+      };
     case "custom": {
       if (baseUrl === undefined)
         throw new HomectlError(2, "Enter the address of your AI server");
@@ -106,8 +190,21 @@ export function providerSpec(
   }
 }
 
-// The policy's adapter id: Anthropic has its own; the others share the
-// OpenAI-compatible adapter.
+// The wire protocol for a provider, without building its full spec.
+export function providerProtocol(provider: AiProvider): ReviewerProtocol {
+  if (provider === "anthropic") return "anthropic-messages";
+  if (provider === "typesafe" || provider === "perplexity") return "decisions";
+  return "openai-chat";
+}
+
+// The policy's adapter id: Anthropic, the decision models and the free
+// OpenRouter chain have their own; the others share the OpenAI-compatible one.
 export function policyProviderId(provider: AiProvider): string {
-  return provider === "anthropic" ? "anthropic" : "openai-compatible";
+  if (provider === "openrouter-free") return "openrouter-free";
+  const protocol = providerProtocol(provider);
+  return protocol === "anthropic-messages"
+    ? "anthropic"
+    : protocol === "decisions"
+      ? "decision-model"
+      : "openai-compatible";
 }

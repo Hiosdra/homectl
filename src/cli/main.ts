@@ -150,6 +150,8 @@ export async function main(raw = process.argv.slice(2)): Promise<number> {
         state: { type: "string" },
         all: { type: "boolean" },
         impact: { type: "string" },
+        context: { type: "string" },
+        purpose: { type: "string" },
         wait: { type: "string" },
         "configure-sudo": { type: "boolean" },
         help: { type: "boolean", short: "h" },

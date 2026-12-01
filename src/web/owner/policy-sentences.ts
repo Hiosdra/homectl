@@ -174,3 +174,55 @@ export function ruleOwner(rule: PolicyRule): string {
   if (rule.id.startsWith("default-")) return "Built into homectl";
   return rule.createdBy === "owner" ? "Saved by you" : rule.createdBy;
 }
+
+// The same facts as pairSentence, as short lines without the assistant's or
+// the machine's name, so machines with the same answer can share one group.
+export interface PairFacts {
+  look: "allowed" | "asks" | "blocked";
+  changes: string;
+  blockedChanges: boolean;
+}
+
+export function pairFacts(input: {
+  view: EffectiveView;
+  rules: PolicyRule[];
+  reviewerReady: boolean;
+}): PairFacts {
+  const { view, rules, reviewerReady } = input;
+  const applying = view.rules
+    .filter((entry) => entry.applies)
+    .map((entry) => rules.find((rule) => rule.id === entry.ruleId))
+    .filter((rule): rule is PolicyRule => rule !== undefined);
+  const look = applying.some(
+    (rule) => rule.effect === "deny" && coversLookAround(rule),
+  )
+    ? "blocked"
+    : applying.some((rule) => rule.effect === "allow" && coversLookAround(rule))
+      ? "allowed"
+      : "asks";
+  const savedChanges = applying.some(
+    (rule) => rule.effect === "allow" && coversChange(rule),
+  );
+  const aiMayDecide =
+    view.mode === "auto" &&
+    view.reviewerAuthority !== "recommend" &&
+    reviewerReady;
+  const changes = savedChanges
+    ? `Some changes run without asking, because of your saved rules. ${aiMayDecide ? "The AI helper may approve other small, undoable changes; big or risky ones still ask you." : "Other changes ask you first."}`
+    : aiMayDecide
+      ? "The AI helper may approve small, undoable changes; big or risky ones still ask you."
+      : "Asks you before it changes anything.";
+  return {
+    look,
+    changes,
+    blockedChanges: applying.some(
+      (rule) => rule.effect === "deny" && coversChange(rule),
+    ),
+  };
+}
+
+export const LOOK_LINE: Record<PairFacts["look"], string> = {
+  allowed: "Looks around without asking.",
+  asks: "Asks you before it looks around.",
+  blocked: "Blocked from looking around.",
+};

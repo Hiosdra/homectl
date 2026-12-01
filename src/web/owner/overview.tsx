@@ -1,8 +1,9 @@
 // "Needs you": everything that waits for the owner, most urgent first, in one list
 // with a heading per kind. Each card says what the assistant wants in one plain
 // sentence; the exact command sits beside it. Small, undoable requests can be
-// approved directly from the list when the exact command is visible. Requester text is
-// never shown here; the detail screens show it, labelled as untrusted.
+// approved directly from the list when the exact command is visible. The assistant's
+// own account (what it is working on and why this command) sits under the command,
+// labelled as untrusted, so the owner decides with it in view.
 import { useEffect, useState } from "react";
 import {
   describeError,
@@ -10,6 +11,7 @@ import {
   type PendingOperation,
   type PendingSecret,
   ownerCall,
+  untrustedText,
 } from "./api";
 import { type ViewScope } from "./context";
 import { ContextNote } from "./context-switcher";
@@ -18,7 +20,7 @@ import { Icon } from "./icons";
 import { actionView, canApproveFromList } from "./risk";
 import { isUnderReview } from "./review";
 import { relativeTime, toEpoch, waitingUntil } from "./time";
-import { Argv, Badge, MachineText, Notice } from "./ui";
+import { Argv, Badge, MachineText, Notice, Untrusted } from "./ui";
 import { displayName, plainAction, riskLine } from "./plain-words";
 import { proxmoxTitle } from "./proxmox";
 import { setupTitle } from "./setup-request";
@@ -337,6 +339,10 @@ function ApprovalCard({
       <div className="command-block">
         <Argv argv={op.argv} />
       </div>
+      <Untrusted
+        label="What the assistant says"
+        text={untrustedText(op.narrative)}
+      />
       <p className="small muted">{riskLine(risk.stripe, !canInlineApprove)}</p>
       <RequestMeta asked={asked} expires={expires} />
       {error ? <Notice tone="bad">{error}</Notice> : null}

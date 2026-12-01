@@ -30,6 +30,13 @@ export async function clientToken(): Promise<string | undefined> {
   }
 }
 
+// What the owner does when an assistant has no key or a rejected one. Everything
+// starts in the panel; only the final connect command runs on this computer.
+export function connectHint(panel?: string): string {
+  const where = panel ? `the homectl panel (${panel})` : "the homectl panel";
+  return `Open ${where} → Assistants. Add this assistant there, or choose "Get a new key" if it is already listed, then run the connect command the panel shows on this computer.`;
+}
+
 export interface CallOptions {
   endpoint: Endpoint;
   // "Bearer <client token>" for agents, "Owner <session>" for owner CLI.
@@ -67,11 +74,21 @@ export async function callBroker<T>(
   const data = (await response.json().catch(() => ({}))) as {
     error?: { code: number; message: string; details?: unknown };
   };
-  if (!response.ok || data.error)
+  if (!response.ok || data.error) {
+    let message =
+      data.error?.message ?? `Broker request failed (${response.status})`;
+    // An agent route refused the assistant's key: say how to fix it in the panel.
+    if (
+      response.status === 401 &&
+      data.error?.code === 3 &&
+      !path.startsWith("/v1/owner/")
+    )
+      message = `${message} ${connectHint(endpoint.panel)}`;
     throw new HomectlError(
       (data.error?.code as 2 | 3 | 4 | 5) ?? 5,
-      data.error?.message ?? `Broker request failed (${response.status})`,
+      message,
       data.error?.details,
     );
+  }
   return data as T;
 }

@@ -102,6 +102,14 @@ export const machineHelp: Record<string, Page> = {
             "Describe concrete targets and effects for review.",
           ],
           [
+            "--context TEXT",
+            "Required by the broker: what you are working on overall. The owner sees it.",
+          ],
+          [
+            "--purpose TEXT",
+            "Required by the broker: why this command and what it should show or change.",
+          ],
+          [
             "--task ID",
             "Attach the command to an open task (task open). Needs the broker.",
           ],

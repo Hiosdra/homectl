@@ -3,15 +3,58 @@
 // in a sentence, and the technical detail stays behind "Details".
 import type { AiProviderId, KeySource } from "./auto-mode-api";
 
+// Each provider with one line on what it is, shown under its name.
 export const PROVIDER_CHOICES: {
   id: AiProviderId;
   label: string;
+  blurb: string;
   keyHint: string;
 }[] = [
-  { id: "anthropic", label: "Anthropic", keyHint: "Starts with sk-ant-…" },
-  { id: "openai", label: "OpenAI", keyHint: "Starts with sk-…" },
-  { id: "openrouter", label: "OpenRouter", keyHint: "Starts with sk-or-v1-…" },
-  { id: "custom", label: "Custom", keyHint: "Optional for most local servers" },
+  {
+    id: "anthropic",
+    label: "Anthropic",
+    blurb: "Claude models. Paid by use.",
+    keyHint: "Starts with sk-ant-…",
+  },
+  {
+    id: "openai",
+    label: "OpenAI",
+    blurb: "GPT models. Paid by use.",
+    keyHint: "Starts with sk-…",
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    blurb: "Hundreds of models, paid and free. You pick one.",
+    keyHint: "Starts with sk-or-v1-…",
+  },
+  {
+    id: "openrouter-free",
+    label: "OpenRouter, always free",
+    blurb:
+      "Only free models, picked for you. If one does not answer, the next one is tried.",
+    keyHint: "Starts with sk-or-v1-…",
+  },
+  {
+    id: "typesafe",
+    label: "TypeSafe Jev",
+    blurb:
+      "A decision model: it picks allow, deny or ask, and says how sure it is.",
+    keyHint: "From console.typesafe.ai",
+  },
+  {
+    id: "perplexity",
+    label: "Perplexity Decider",
+    blurb:
+      "A decision model: it picks allow, deny or ask, and says how sure it is.",
+    keyHint: "Starts with pplx-…",
+  },
+  {
+    id: "custom",
+    label: "Custom",
+    blurb: "An AI on your own network, such as Ollama or LM Studio.",
+    keyHint: "Optional for most local servers",
+  },
 ];
 
 export const CUSTOM_BASE_EXAMPLE = "http://localhost:11434/v1";
@@ -25,7 +68,7 @@ export const SHEET_INTRO =
   "The AI helper answers only the requests you have allowed it to decide. Your key is kept in your encrypted vault. It is never shown again.";
 
 export const PROVIDER_HELP =
-  "Pick the company whose AI you have an account with. Custom is for an AI running on this network, such as Ollama or LM Studio.";
+  "Where the AI runs. You need an account and a key there, except for Custom.";
 
 export const KEY_HELP = "Paste the key from your provider's website.";
 
@@ -41,10 +84,13 @@ export const MODEL_HELP =
 export const LOCKED_NOTE = "Unlock homectl to use the AI helper.";
 
 export const TEST_HELP =
-  "A harmless test request is sent through homectl. Nothing runs and nothing is approved.";
+  "First, a harmless test request checks the key and the model. Nothing runs and nothing is approved.";
+
+export const AUTO_MODEL_TEXT =
+  "homectl picks the model by itself: free decision models first, then free chat models.";
 
 export const CONFIRM_HELP =
-  "Saving sets the provider, the model, the key and your chosen setting together. Your owner password is needed.";
+  "Then confirm with your owner password. The provider, model, key and setting are saved together.";
 
 export const READY_TEXT = "Your AI helper is ready.";
 

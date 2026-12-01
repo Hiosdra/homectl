@@ -5,6 +5,7 @@ import type { ClientIdentity } from "../control/types";
 import { HomectlError } from "../types";
 import type { Broker } from "./engine";
 import { WAIT_CHUNK_MS } from "./long-wait";
+import { withRequestContext } from "./request-context";
 
 export function str(value: unknown, field: string): string {
   if (typeof value !== "string" || !value || value.length > 200)
@@ -29,7 +30,9 @@ export async function agentMethod(
       };
     case "/v1/exec":
     case "/v1/proxmox": {
-      const { waitMs, ...rest } = input;
+      const { waitMs, ...raw } = input;
+      // The owner decides with the assistant's own account of the work.
+      const rest = withRequestContext(raw);
       const view =
         path === "/v1/exec"
           ? await broker.exec(client, rest)

@@ -29,6 +29,7 @@ import {
   readFields,
   readSshKey,
 } from "../src/vault/entries";
+import { WHY } from "./request-context-fixture";
 
 const PASSWORD = "vault master password for tests";
 const SMALL = { memory: 1024, iterations: 1, parallelism: 1 };
@@ -170,13 +171,13 @@ test("vault password signs in, loads only non-admin keys, and lock stops everyth
   const asAgent = { endpoint, authorization: `Bearer ${created.token}` };
   const safe = await callBroker<{ state: string }>(
     "/v1/exec",
-    { host: "web", argv: ["uptime"], waitMs: 5000 },
+    { ...WHY, host: "web", argv: ["uptime"], waitMs: 5000 },
     asAgent,
   );
   expect(safe.state).toBe("succeeded");
   const queued = await callBroker<{ id: string; state: string }>(
     "/v1/exec",
-    { host: "web", argv: ["systemctl", "--user", "restart", "app"] },
+    { ...WHY, host: "web", argv: ["systemctl", "--user", "restart", "app"] },
     asAgent,
   );
   expect(queued.state).toBe("awaiting-approval");
@@ -207,7 +208,7 @@ test("vault password signs in, loads only non-admin keys, and lock stops everyth
   expect(cancelled.reason).toStartWith("vault-locked");
   const refused = await callBroker<{ state: string; reason: string }>(
     "/v1/exec",
-    { host: "web", argv: ["uptime"], waitMs: 5000 },
+    { ...WHY, host: "web", argv: ["uptime"], waitMs: 5000 },
     asAgent,
   );
   expect(refused.state).toBe("failed");

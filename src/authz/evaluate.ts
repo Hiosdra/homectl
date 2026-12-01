@@ -157,7 +157,7 @@ export async function evaluate(
   const output = await consultReviewer(
     reviewer,
     toReviewerInput(req),
-    ctx.reviewerTimeoutMs ?? DEFAULT_REVIEWER_TIMEOUT_MS,
+    ctx.reviewerTimeoutMs ?? reviewer.timeoutMs ?? DEFAULT_REVIEWER_TIMEOUT_MS,
   );
   if (output === null)
     return stamp(

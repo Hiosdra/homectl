@@ -7,6 +7,7 @@ import { AI_HELPER_CSS } from "./css-ai-helper";
 import { COMPONENTS_CSS } from "./css-components";
 import { LAYOUT_CSS } from "./css-layout";
 import { MACHINES_CSS } from "./css-machines";
+import { PERMISSIONS_CSS } from "./css-permissions";
 import { SETUP_CSS } from "./css-setup";
 import { TOKENS_CSS } from "./design-tokens";
 
@@ -19,6 +20,7 @@ export const OWNER_HTML = `<!doctype html>
 <meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1017" media="(prefers-color-scheme: dark)">
 <title>homectl owner</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/owner.css">
 </head>
 <body>
@@ -33,6 +35,7 @@ export const OWNER_CSS = [
   COMPONENTS_CSS,
   LAYOUT_CSS,
   AI_HELPER_CSS,
+  PERMISSIONS_CSS,
   MACHINES_CSS,
   SETUP_CSS,
   AGENT_SETUP_CSS,
