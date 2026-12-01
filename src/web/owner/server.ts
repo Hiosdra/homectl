@@ -3,6 +3,7 @@
 // default; HOMECTL_PANEL_LISTEN opts into another address (binding.ts). It holds
 // no secrets and no owner session of its own; the broker's hc_owner cookie does
 // the work.
+import { FAVICON_SVG } from "./favicon";
 import { resolve } from "node:path";
 import { findEndpoint } from "../../broker/client";
 import type { Endpoint } from "../../broker/paths";
@@ -98,6 +99,7 @@ export async function startOwnerPanel(
     "/index.html": { body: OWNER_HTML, type: "text/html; charset=utf-8" },
     "/owner.js": { body: script, type: "text/javascript; charset=utf-8" },
     "/owner.css": { body: OWNER_CSS, type: "text/css; charset=utf-8" },
+    "/favicon.svg": { body: FAVICON_SVG, type: "image/svg+xml" },
   };
   if (!binding.loopback) console.warn(nonLoopbackWarning(binding));
   let server: ReturnType<typeof Bun.serve>;

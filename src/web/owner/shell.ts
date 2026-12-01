@@ -20,6 +20,7 @@ export const OWNER_HTML = `<!doctype html>
 <meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1017" media="(prefers-color-scheme: dark)">
 <title>homectl owner</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/owner.css">
 </head>
 <body>
