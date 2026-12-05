@@ -15,10 +15,8 @@ import {
 import { buildProxmoxPlan, providerFacts } from "../proxmox/catalogue";
 import { fullApiRequest, fullOperation } from "../proxmox/full";
 import { apiTokenSecretName, getSessionSecret } from "../session";
-import { HomectlError, type ProcessResult, type Runner } from "../types";
+import { HomectlError, type ProcessResult } from "../types";
 import type { ProxmoxOperationRequest } from "./proxmox-plan";
-import { runProxmoxCatalogue } from "./proxmox-ssh";
-import { rebindMachine } from "./vault-wiring";
 
 export interface ProxmoxPort {
   run(input: {
@@ -26,14 +24,12 @@ export interface ProxmoxPort {
     operationId: string;
     request: ProxmoxOperationRequest;
     providerHash?: string;
-    machineHash?: string;
     argv?: string[];
   }): Promise<ProcessResult>;
 }
 
 export interface ProxmoxExecutorOptions {
   inventoryPath: string;
-  sshRunner?: Runner;
   // Test seam: the HTTP client. Production uses fetch.
   fetcher?: ApiFetch;
   // Test seam: where the API token comes from. Production reads the session.
@@ -63,7 +59,7 @@ export function proxmoxExecutor(options: ProxmoxExecutorOptions): ProxmoxPort {
     options.tokenSource ??
     ((name: string) => getSessionSecret(options.inventoryPath, name));
   return {
-    async run({ host, request, providerHash, machineHash, argv }) {
+    async run({ host, request, providerHash, argv }) {
       const inventory = await loadInventory(options.inventoryPath);
       const found = providerEntry(inventory, host);
       if (found === undefined)
@@ -77,49 +73,16 @@ export function proxmoxExecutor(options: ProxmoxExecutorOptions): ProxmoxPort {
           3,
           "The Proxmox provider changed since approval; submit a new request",
         );
-      if ("catalogue" in request && request.transport === "ssh") {
-        const configured = inventory.machines[host];
-        const machine =
-          configured && rebindMachine(configured, options.inventoryPath);
-        if (
-          !machine ||
-          fingerprint(machine) !== machineHash ||
-          !providerHash ||
-          !argv
-        )
-          throw new HomectlError(
-            3,
-            "The approved Proxmox SSH host or command changed",
-          );
-        return runProxmoxCatalogue(
-          options.inventoryPath,
-          machine,
-          provider,
-          request.catalogue,
-          argv,
-          async () => {
-            const fresh = await loadInventory(options.inventoryPath);
-            const current = fresh.machines[host];
-            if (
-              !current ||
-              fingerprint(rebindMachine(current, options.inventoryPath)) !==
-                machineHash ||
-              fingerprint(providerEntry(fresh, host)?.[1] ?? null) !==
-                providerHash
-            )
-              throw new HomectlError(
-                3,
-                "The Proxmox host or provider changed before execution",
-              );
-          },
-          options.sshRunner,
+      if ("catalogue" in request && request.transport === "ssh")
+        throw new HomectlError(
+          3,
+          "Proxmox catalogue requests over SSH are no longer run; submit the command through exec instead",
         );
-      }
       const api = provider.api;
       if (api === undefined)
         throw new HomectlError(3, "This Proxmox provider has no api block");
-      // Catalogue operations queued before the SSH transport keep their HTTPS
-      // transport. If the catalogue now builds a different command, replan it.
+      // If the catalogue now builds a different command than the approved one,
+      // the operation fails instead of running something else.
       if ("catalogue" in request && argv !== undefined) {
         const current = buildProxmoxPlan(
           request.catalogue,

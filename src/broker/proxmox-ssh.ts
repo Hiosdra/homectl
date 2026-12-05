@@ -2,18 +2,8 @@ import { dirname, join } from "node:path";
 import { credentialSpec } from "../credentials";
 import { workerArgv } from "../operations";
 import { run } from "../process";
-import {
-  buildProxmoxPlan,
-  type ProxmoxInput,
-  providerFacts,
-} from "../proxmox/catalogue";
 import { trustedHostProbeSpec } from "../transports";
-import {
-  HomectlError,
-  type Machine,
-  type ProviderConfig,
-  type Runner,
-} from "../types";
+import { HomectlError, type Machine, type Runner } from "../types";
 
 export function proxmoxSsh(
   inventoryPath: string,
@@ -83,48 +73,4 @@ export async function localProxmoxNode(call: ReturnType<typeof proxmoxSsh>) {
       "Could not identify the local Proxmox node over SSH",
     );
   return name;
-}
-
-export async function runProxmoxCatalogue(
-  inventoryPath: string,
-  machine: Machine,
-  provider: ProviderConfig,
-  catalogue: ProxmoxInput,
-  approvedArgv: string[],
-  beforeCommand: () => Promise<void>,
-  runner: Runner = run,
-) {
-  const { argv } = buildProxmoxPlan(catalogue, providerFacts(provider));
-  if (
-    argv.length !== approvedArgv.length ||
-    argv.some((argument, index) => argument !== approvedArgv[index])
-  )
-    throw new HomectlError(3, "The Proxmox command changed since approval");
-  const call = proxmoxSsh(inventoryPath, machine, runner);
-  if ((await localProxmoxNode(call)) !== provider.node)
-    throw new HomectlError(
-      3,
-      "Could not confirm the configured Proxmox node over SSH",
-    );
-
-  if (catalogue.action === "create" || catalogue.action === "clone") {
-    const vmid = String(catalogue.vmid);
-    if (
-      (await readProxmoxSsh(call, "/cluster/nextid", ["--vmid", vmid])) !==
-      catalogue.vmid
-    )
-      return {
-        exitCode: 1,
-        stdout: "",
-        stderr: `Proxmox did not confirm VMID ${vmid} is free. No guest command was sent.`,
-      };
-  }
-
-  // Proxmox also checks and claims the guest ID during create. The catalogue
-  // never sends an overwrite, force or skiplock flag.
-  await beforeCommand();
-  const result = await call(argv, 120_000);
-  if ([124, 137, 143, 255, -1].includes(result.exitCode))
-    throw new Error("SSH interrupted while running the Proxmox guest command");
-  return result;
 }
