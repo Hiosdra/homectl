@@ -6,6 +6,7 @@ import { httpReviewer, parseReviewerOutput } from "../src/authz";
 import {
   ALLOW_MIN_PROBABILITY,
   decisionVerdict,
+  openAiDecisionVerdict,
 } from "../src/authz/decision-reviewer";
 import { listModels } from "../src/broker/ai-models";
 import {
@@ -114,4 +115,67 @@ test("decision providers list their models without a network call", async () => 
   const list = await listModels(providerSpec("perplexity"), "key", fetchImpl);
   expect(list.models.map((m) => m.id)).toContain("pplx-decider-flash-latest");
   expect(list.pricing).toBe(false);
+  const openAi = await listModels(
+    providerSpec("openai-decisions"),
+    undefined,
+    fetchImpl,
+  );
+  expect(openAi.models.map((model) => model.id)).toEqual(["gpt-6-luna"]);
+});
+
+function openAiAnswer(choice: string, probability: number) {
+  return {
+    answers: [
+      {
+        type: "choice",
+        name: "verdict",
+        choice,
+        confidence: probability,
+        probabilities: [{ value: choice, probability }],
+      },
+    ],
+  };
+}
+
+test("OpenAI Decisions uses its own request and parses named choice answers", async () => {
+  const spec = providerSpec("openai-decisions");
+  const reviewer = httpReviewer({
+    url: spec.chatUrl,
+    model: spec.defaultModel ?? "",
+    protocol: providerProtocol(spec.id),
+    getApiKey: async () => "openai-fixture",
+    fetchImpl: (async (url, init) => {
+      expect(String(url)).toBe("https://api.openai.com/v1/decisions");
+      expect(init?.headers).toHaveProperty(
+        "authorization",
+        "Bearer openai-fixture",
+      );
+      expect(init?.redirect).toBe("error");
+      const body = JSON.parse(String(init?.body));
+      expect(body.model).toBe("gpt-6-luna");
+      expect(body.input[0].content[0]).toMatchObject({
+        type: "input_json",
+        data: { argv: input.argv, narrative: { trust: "untrusted" } },
+      });
+      expect(body.questions[0]).toMatchObject({
+        name: "verdict",
+        type: "choice",
+        choices: ["allow", "deny", "ask"].map((value) => ({ value })),
+      });
+      return Response.json(openAiAnswer("allow", 0.97));
+    }) as typeof fetch,
+  });
+  expect(
+    await reviewer.review(input, new AbortController().signal),
+  ).toMatchObject({ verdict: "allow" });
+  expect(openAiDecisionVerdict(openAiAnswer("allow", 0.8))).toMatchObject({
+    verdict: "ask",
+  });
+  expect(openAiDecisionVerdict(openAiAnswer("deny", 0.97))).toMatchObject({
+    verdict: "deny",
+  });
+  expect(
+    openAiDecisionVerdict({ answers: [{ name: "verdict", type: "refusal" }] }),
+  ).toBeUndefined();
+  expect(openAiDecisionVerdict(openAiAnswer("allow", 2))).toBeUndefined();
 });

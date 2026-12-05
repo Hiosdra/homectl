@@ -355,6 +355,7 @@ describe("the key: source, priority and the locked vault", () => {
   test("forget needs the step-up and removes only the vault key", async () => {
     const env = setup({ vaultKey: VAULT_KEY });
     const path = await settingsPath();
+    await saveReviewerSettings(path, ANTHROPIC_SETTINGS);
     const refused = setup({ vaultKey: VAULT_KEY, stepUpOk: false });
     await expect(
       refused

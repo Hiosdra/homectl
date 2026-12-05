@@ -127,7 +127,7 @@ async function signIn(page: Page) {
 
 // The queue lists each request with its title; Review opens the card.
 async function openRequest(page: Page, title: string) {
-  const row = page.locator("div.item").filter({ hasText: title });
+  const row = page.locator(".item").filter({ hasText: title });
   await expect(row).toBeVisible({ timeout: 15_000 });
   await row.getByRole("button", { name: "Review" }).click();
   await expect(page.locator("#approval-title")).toContainText(title);
@@ -303,7 +303,7 @@ async function pass(
     await page.getByRole("button", { name: "Deny", exact: true }).click();
     expect((await statusOf(other.id)).state).toBe("denied");
     await expect(
-      page.locator("div.item").filter({ hasText: "Connect the AI helper" }),
+      page.locator(".item").filter({ hasText: "Connect the AI helper" }),
     ).toHaveCount(1, { timeout: 15_000 });
     await openRequest(page, "Connect the AI helper");
     await expect(reviewerKey).toHaveValue("");

@@ -14,19 +14,18 @@ export const PRESETS: { id: PresetId; label: string; detail: string }[] = [
     id: "conservative",
     label: "Ask me first",
     detail:
-      "Only your saved rules decide. Everything else waits for you. The AI helper is not used.",
+      "Saved rules apply automatically. You decide the remaining requests.",
   },
   {
     id: "routine",
     label: "AI helps with small fixes",
-    detail:
-      "The AI helper may approve small, undoable fixes. Anything bigger still waits for you.",
+    detail: "AI can decide routine checks and small, reversible fixes.",
   },
   {
     id: "delegated",
     label: "AI decides more",
     detail:
-      "The AI helper decides more requests, up to small, undoable changes. Big or risky changes still wait for you.",
+      "AI can decide a wider range of requests within the same risk limit.",
   },
 ];
 

@@ -11,8 +11,8 @@ import {
   type PendingOperation,
   type PendingSecret,
   ownerCall,
-  untrustedText,
 } from "./api";
+import { ApprovalContext } from "./approval-context";
 import { type ViewScope } from "./context";
 import { ContextNote } from "./context-switcher";
 import { DECISION_NOTICE, OUTCOME, type ApprovalDecision } from "./approval";
@@ -20,8 +20,8 @@ import { Icon } from "./icons";
 import { actionView, canApproveFromList } from "./risk";
 import { isUnderReview } from "./review";
 import { relativeTime, toEpoch, waitingUntil } from "./time";
-import { Argv, Badge, MachineText, Notice, Untrusted } from "./ui";
-import { displayName, plainAction, riskLine } from "./plain-words";
+import { Argv, Badge, MachineChip, MachineText, Notice } from "./ui";
+import { displayName, plainAction, sentenceCase } from "./plain-words";
 import { proxmoxTitle } from "./proxmox";
 import { setupTitle } from "./setup-request";
 import { useAssistantRoster, type AssistantNames } from "./assistant-names";
@@ -71,36 +71,8 @@ export function OverviewScreen({
   const total = data.operations.length + data.secrets.length + workspaceWaiting;
   return (
     <>
-      <div className="page-head">
+      <div className="page-head inbox-head">
         <h2>Needs you</h2>
-        <p>
-          {total === 0
-            ? "Nothing is waiting. Assistants keep working within their permissions."
-            : `${total} ${total === 1 ? "thing needs" : "things need"} you. You can approve commands shown here or open their details.`}
-        </p>
-        {total > 0 ? (
-          <div className="summary-pills">
-            {data.operations.length > 0 ? (
-              <Badge tone="warn" icon="shield">
-                {data.operations.length}{" "}
-                {data.operations.length === 1 ? "approval" : "approvals"}
-              </Badge>
-            ) : null}
-            {data.secrets.length > 0 ? (
-              <Badge tone="info" icon="key">
-                {data.secrets.length}{" "}
-                {data.secrets.length === 1
-                  ? "secret request"
-                  : "secret requests"}
-              </Badge>
-            ) : null}
-            {workspaceWaiting > 0 ? (
-              <Badge tone="neutral" icon="devices">
-                {workspaceWaiting} on linked devices
-              </Badge>
-            ) : null}
-          </div>
-        ) : null}
       </div>
       <ContextNote scope={scope} />
       {setup && onSetupChanged ? (
@@ -284,11 +256,16 @@ function ApprovalCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  // The badge says what the action does; the stripe colour still follows the tier.
   const risk = actionView(op);
+  const title = op.setup
+    ? setupTitle(op).replace(/\?$/, "")
+    : op.proxmox
+      ? proxmoxTitle(op).replace(/\?$/, "")
+      : sentenceCase(plainAction(op.argv));
   const expires = toEpoch(op.expiresAt);
   const asked = toEpoch(op.createdAt);
   const canInlineApprove = canApproveFromList(op);
+  const destination = `#/approvals/${encodeURIComponent(op.id)}`;
 
   const decide = async (
     kind: Extract<ApprovalDecision, "approve-once" | "deny-once">,
@@ -312,9 +289,22 @@ function ApprovalCard({
   };
 
   return (
-    <div className="item request-card" data-risk={risk.stripe}>
-      <div className="request-head">
-        <AssistantTag id={op.client} names={names} />
+    <article
+      className="item request-card approval-card"
+      data-risk={risk.stripe}
+    >
+      <header className="request-head">
+        <div className="approval-card-heading">
+          <h4>
+            <MachineText text={title} machines={[op.host]} />
+          </h4>
+          <div className="row approval-card-origin">
+            <AssistantTag id={op.client} names={names} />
+            <span className="approval-card-host">
+              <span className="muted">on</span> <MachineChip name={op.host} />
+            </span>
+          </div>
+        </div>
         <div className="row">
           {isUnderReview(op.decision.source) ? (
             <Badge tone="warn">Under review</Badge>
@@ -323,78 +313,47 @@ function ApprovalCard({
             {risk.label}
           </Badge>
         </div>
-      </div>
-      <p className="lead">
-        <MachineText
-          text={
-            op.setup
-              ? `${setupTitle(op).replace(/\?$/, "")}.`
-              : op.proxmox
-                ? `${proxmoxTitle(op).replace(/\?$/, "")}.`
-                : `Wants to ${plainAction(op.argv)} on ${op.host}.`
-          }
-          machines={[op.host]}
-        />
-      </p>
+      </header>
       <div className="command-block">
         <Argv argv={op.argv} />
       </div>
-      <Untrusted
-        label="What the assistant says"
-        text={untrustedText(op.narrative)}
-      />
-      <p className="small muted">{riskLine(risk.stripe, !canInlineApprove)}</p>
-      <RequestMeta asked={asked} expires={expires} />
+      <ApprovalContext narrative={op.narrative} />
       {error ? <Notice tone="bad">{error}</Notice> : null}
-      <div className="request-actions">
-        {canInlineApprove ? (
-          <>
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => void decide("approve-once")}
-            >
-              Approve
-            </button>
-            <button
-              type="button"
-              className="danger"
-              disabled={busy}
-              onClick={() => void decide("deny-once")}
-            >
-              Deny
-            </button>
+      <footer className="approval-card-footer">
+        <div className="request-actions">
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() =>
+              canInlineApprove
+                ? void decide("approve-once")
+                : onOpen(destination)
+            }
+          >
+            {canInlineApprove ? "Approve" : "Review"}
+          </button>
+          <button
+            type="button"
+            className="danger"
+            disabled={busy}
+            onClick={() => void decide("deny-once")}
+          >
+            Deny
+          </button>
+          {canInlineApprove ? (
             <button
               type="button"
               className="quiet"
               disabled={busy}
-              onClick={() => onOpen(`#/approvals/${encodeURIComponent(op.id)}`)}
+              onClick={() => onOpen(destination)}
             >
               Details
             </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => onOpen(`#/approvals/${encodeURIComponent(op.id)}`)}
-            >
-              Review
-            </button>
-            <button
-              type="button"
-              className="danger"
-              disabled={busy}
-              onClick={() => void decide("deny-once")}
-            >
-              Deny
-            </button>
-          </>
-        )}
-      </div>
-    </div>
+          ) : null}
+        </div>
+        <RequestMeta asked={asked} expires={expires} />
+      </footer>
+    </article>
   );
 }

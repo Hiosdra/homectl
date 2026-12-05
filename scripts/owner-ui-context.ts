@@ -133,7 +133,9 @@ export async function runContextScenario(harness: Harness, viewport: Viewport) {
     expect(page.url()).not.toMatch(/client:|ws-nas/);
 
     // The workspace follows the same choice: NAS rows, NAS machine, NAS history.
-    await page.getByRole("button", { name: /^Devices & backup/ }).click();
+    await page
+      .getByRole("button", { name: /^(Devices & backup|Devices)(?: \d+)?$/ })
+      .click();
     await expect(
       page.getByRole("heading", { name: "Devices & backup" }),
     ).toBeVisible();
@@ -255,7 +257,9 @@ export async function runNoWorkspaceContext(
       0,
     );
     await expect(
-      page.getByRole("button", { name: /^Devices & backup/ }),
+      page.getByRole("button", {
+        name: /^(Devices & backup|Devices)(?: \d+)?$/,
+      }),
     ).toHaveCount(0);
     await expect(page.getByText(/^Showing /)).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);

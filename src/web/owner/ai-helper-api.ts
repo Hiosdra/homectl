@@ -5,6 +5,7 @@ import { ownerCall } from "./api";
 import {
   type AiProviderId,
   type AutoModeView,
+  type KeySource,
   toAutoModeView,
 } from "./auto-mode-api";
 
@@ -95,11 +96,31 @@ export function toModelList(value: unknown): ModelList | undefined {
 }
 
 // The fields every provider call shares. The key is included only when typed.
-function providerBody(form: ProviderForm): Record<string, unknown> {
+export type ProviderSelection = Pick<ProviderForm, "provider" | "baseUrl">;
+
+function providerBody(
+  form: ProviderSelection & { apiKey?: string },
+): Record<string, unknown> {
   return {
     provider: form.provider,
     ...(form.provider === "custom" ? { baseUrl: form.baseUrl.trim() } : {}),
-    ...(form.apiKey.length > 0 ? { apiKey: form.apiKey } : {}),
+    ...(form.apiKey ? { apiKey: form.apiKey } : {}),
+  };
+}
+
+export async function readAiKeyStatus(
+  selection: ProviderSelection,
+): Promise<{ source: KeySource; locked: boolean }> {
+  const status = await ownerCall<Record<string, unknown>>(
+    "/v1/owner/ai-helper/key-status",
+    providerBody(selection),
+  );
+  return {
+    source:
+      status.source === "vault" || status.source === "environment"
+        ? status.source
+        : "none",
+    locked: status.locked === true,
   };
 }
 
@@ -144,9 +165,15 @@ export async function connectAiHelper(
   return view;
 }
 
-export async function forgetAiKey(password: string): Promise<AutoModeView> {
+export async function forgetAiKey(
+  password: string,
+  selection?: ProviderSelection,
+): Promise<AutoModeView> {
   const view = toAutoModeView(
-    await ownerCall<unknown>("/v1/owner/ai-helper/forget-key", { password }),
+    await ownerCall<unknown>("/v1/owner/ai-helper/forget-key", {
+      ...(selection === undefined ? {} : providerBody(selection)),
+      password,
+    }),
   );
   if (view === undefined)
     throw new Error("The AI helper sent a status the panel cannot read.");

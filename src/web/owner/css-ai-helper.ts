@@ -4,27 +4,23 @@
 export const AI_HELPER_CSS = `
 .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
 
-.dialog-backdrop > .ai-helper-sheet { max-height: 100dvh; height: 100dvh; border-radius: 0;
-  padding-top: calc(12px + env(safe-area-inset-top)); }
+.owner-dialog.ai-helper-sheet { inset: 0; max-height: 100dvh; height: 100dvh; border-radius: 0;
+  max-width: none; border: 0; padding: calc(18px + env(safe-area-inset-top)) 18px env(safe-area-inset-bottom); }
+.owner-dialog.ai-helper-sheet::before { display: none; }
 @media (min-width: 720px) {
-  .dialog-backdrop > .ai-helper-sheet { height: auto; max-height: 90vh; max-width: 640px;
-    border-radius: var(--r-lg); padding-top: 24px; }
+  .owner-dialog.ai-helper-sheet { height: fit-content; max-height: 90dvh; width: min(540px, 100% - 32px);
+    border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px 24px 0; }
 }
-/* The steps are flat, split by a hairline: no card inside the dialog's card. */
+.ai-helper-body { display: grid; gap: 14px; }
+.ai-helper-body > p { margin: 0; }
+.ai-helper-body .field-help { margin: 6px 0 0; }
 .ai-helper-sheet section { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; margin: 0; }
-.ai-helper-sheet section + section { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 18px; }
-.ai-helper-sheet h3 { font-size: 16px; margin: 0 0 6px; }
+.ai-helper-sheet h3 { font-size: 15px; margin: 0 0 6px; }
 .sheet-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-
-/* Providers: a compact list, each with its name and one line on what it is. */
-.provider-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 10px; }
-.provider-row { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px;
-  text-align: left; padding: 10px 14px; min-height: 0; font-weight: 400; }
-.provider-name { font-weight: 650; }
-.provider-blurb { font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
-.provider-row.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft);
-  color: var(--accent-soft-ink); }
-.provider-row.on .provider-blurb { color: var(--accent-soft-ink); }
+.helper-confirm { position: sticky; bottom: 0; background: var(--surface); z-index: 1;
+  border-top: 1px solid var(--line); padding: 12px 0 16px; display: grid; gap: 8px; }
+.helper-confirm > .notice { margin: 0; }
+.helper-confirm > p { margin: 0; text-align: end; }
 .sheet-actions { justify-content: flex-end; }
 
 .segmented { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

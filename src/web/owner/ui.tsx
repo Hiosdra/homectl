@@ -251,35 +251,31 @@ export function Dialog({
   children: ReactNode;
 }) {
   const titleId = useId();
-  const panel = useRef<HTMLDivElement>(null);
-  // The latest close handler is read through a ref. Focus moves to the first
-  // control once, when the dialog opens; a parent that re-renders with a new
-  // handler must not pull focus back to the start on every keystroke.
-  const close = useRef(onClose);
+  const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    close.current = onClose;
-  });
-  useEffect(() => {
-    panel.current?.querySelector<HTMLElement>("button, input")?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close.current();
+    const dialog = panel.current;
+    if (!dialog) return;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div className="dialog-backdrop">
-      <div
-        ref={panel}
-        className={className}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-      >
-        <h2 id={titleId}>{title}</h2>
-        {children}
-      </div>
-    </div>
+    <dialog
+      ref={panel}
+      className={className ? `owner-dialog ${className}` : "owner-dialog"}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id={titleId}>{title}</h2>
+      {children}
+    </dialog>
   );
 }
 

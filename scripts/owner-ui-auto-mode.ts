@@ -111,35 +111,22 @@ export async function runAutoModeScenario(
   try {
     await serveAutoMode(page, stub, harness.password);
     await signIn(page, harness);
-    await page
-      .getByRole("button", { name: "Permissions", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(Permissions|Access)$/ }).click();
 
-    // The AI helper section is always on screen, with what is connected and
-    // one button to change it. Under "Ask me first" it says it is not used;
-    // choosing an AI choice says what it may do. Choosing is not saving.
+    // A pending mode choice leaves the current AI permissions in effect.
     const section = page.getByRole("region", { name: "The AI helper" });
     await expect(section).toBeVisible({ timeout: 10_000 });
-    await expect(section.getByText(/^Not used now./)).toBeVisible();
+    const currentMode = section.getByText(
+      "Your approval mode uses saved rules and your decisions.",
+    );
+    await expect(currentMode).toBeVisible();
     await expect(
       section.getByRole("button", { name: /AI helper$/ }),
     ).toBeVisible();
     await page.getByLabel(/AI helps with small fixes/).check();
-    await expect(
-      section.getByText(/^With this level, the AI helper may:/),
-    ).toBeVisible();
+    await expect(currentMode).toBeVisible();
 
-    // What the owner is told: the helper's answer is not an approval, and
-    // requests that need the owner password always wait.
-    await expect(
-      section.getByText(/The AI helper's answer is not your approval/),
-    ).toBeVisible();
-    await expect(
-      section.getByText(/Requests that need your owner password always wait/),
-    ).toBeVisible();
-
-    // The address and key status sit behind "Advanced": closed at first, and
-    // the address is shown as an origin only, never the key.
+    // Connection details show only the origin and key status.
     const advanced = section.locator("details.advanced");
     await expect(
       advanced.getByText("Saved in your encrypted vault", { exact: true }),

@@ -42,9 +42,7 @@ export async function runPermissionsWordingScenario(
   const { context, page } = await open(harness, viewport);
   try {
     await signIn(page, harness);
-    await page
-      .getByRole("button", { name: "Permissions", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(Permissions|Access)$/ }).click();
     await expect(
       page.getByRole("heading", { name: "Who can do what on your machines?" }),
     ).toBeVisible({ timeout: 10_000 });
@@ -142,9 +140,7 @@ async function runManualModeOption(harness: Harness, viewport: Viewport) {
       });
     });
     await signIn(page, harness);
-    await page
-      .getByRole("button", { name: "Permissions", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(Permissions|Access)$/ }).click();
     await expect(
       page.getByRole("heading", { name: "How much should homectl decide?" }),
     ).toBeVisible({ timeout: 10_000 });

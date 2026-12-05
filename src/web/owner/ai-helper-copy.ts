@@ -23,6 +23,12 @@ export const PROVIDER_CHOICES: {
     keyHint: "Starts with sk-…",
   },
   {
+    id: "openai-decisions",
+    label: "OpenAI Decisions",
+    blurb: "GPT-6 Luna returns allow, deny or ask. Uses your OpenAI key.",
+    keyHint: "Starts with sk-…",
+  },
+  {
     id: "openrouter",
     label: "OpenRouter",
     blurb: "Hundreds of models, paid and free. You pick one.",
@@ -65,10 +71,7 @@ export function providerLabel(id: AiProviderId | undefined): string {
 
 export const SHEET_TITLE = "Connect your AI helper";
 export const SHEET_INTRO =
-  "The AI helper answers only the requests you have allowed it to decide. Your key is kept in your encrypted vault. It is never shown again.";
-
-export const PROVIDER_HELP =
-  "Where the AI runs. You need an account and a key there, except for Custom.";
+  "The AI helper answers the requests you allow it to decide. Your encrypted vault keeps each provider’s key when you switch.";
 
 export const KEY_HELP = "Paste the key from your provider's website.";
 
@@ -83,14 +86,8 @@ export const MODEL_HELP =
 
 export const LOCKED_NOTE = "Unlock homectl to use the AI helper.";
 
-export const TEST_HELP =
-  "First, a harmless test request checks the key and the model. Nothing runs and nothing is approved.";
-
 export const AUTO_MODEL_TEXT =
   "homectl picks the model by itself: free decision models first, then free chat models.";
-
-export const CONFIRM_HELP =
-  "Then confirm with your owner password. The provider, model, key and setting are saved together.";
 
 export const READY_TEXT = "Your AI helper is ready.";
 

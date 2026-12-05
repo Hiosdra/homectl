@@ -54,7 +54,7 @@ export function ManualModeOption({
 
   return (
     <details className="advanced">
-      <summary>Advanced</summary>
+      <summary>More approval settings</summary>
       <div className="stack">
         <p className="small muted">
           Every change waits for you, even one a saved rule would allow. Use it

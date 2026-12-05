@@ -90,18 +90,22 @@ export function PolicyScreen({
     body: Record<string, unknown>,
     done: string,
   ) => {
+    if (busy) return false;
     const secret = password;
     setPassword("");
     setBusy(true);
     setError(undefined);
+    setNotice(undefined);
     try {
       setPolicy(
         await ownerCall<PolicyDocument>(path, { ...body, password: secret }),
       );
       setNotice(done);
+      return true;
     } catch (failure) {
       onError(failure);
       setError(describeError(failure));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -118,15 +122,14 @@ export function PolicyScreen({
   // The saved setting, and the choice on screen (a pending one, else the saved one).
   // The AI helper section is always shown; it says whether the level uses it.
   const savedChoice = presetOf(policy);
-  const shownChoice = choice ?? savedChoice;
-  const aiInUse =
-    shownChoice === "routine" ||
-    shownChoice === "delegated" ||
-    savedChoice === undefined;
+  const aiInUse = policy.mode === "auto";
 
   // Picking an AI choice while no helper is set up opens the onboarding at once.
   // Nothing is saved until the owner confirms there; Cancel keeps the setting.
   const pickChoice = (next: PresetId) => {
+    if (busy) return;
+    setPassword("");
+    setError(undefined);
     if (
       (next === "routine" || next === "delegated") &&
       !reviewerReady &&
@@ -154,10 +157,7 @@ export function PolicyScreen({
     <>
       <div className="page-head">
         <h2>Permissions</h2>
-        <p>
-          Permissions decide what your assistants may do on your machines, and
-          when homectl asks you first. A change applies to the next request.
-        </p>
+        <p>Choose who can act on your machines and when a request needs you.</p>
       </div>
       {setup && !setupPermissionsDone(setup) ? (
         <Notice>
@@ -169,33 +169,46 @@ export function PolicyScreen({
       {error ? <Notice tone="bad">{error}</Notice> : null}
       {notice ? <Notice tone="good">{notice}</Notice> : null}
 
-      <section aria-labelledby="choice-title">
-        <h3 id="choice-title">How much should homectl decide?</h3>
-        <ModeChooser
-          currentId={savedChoice}
-          choice={choice}
-          onChoice={pickChoice}
-          password={password}
-          onPassword={setPassword}
-          busy={busy}
-          onApply={(preset) => {
-            setChoice(undefined);
-            void change(
-              "/v1/owner/policy/preset",
-              { preset },
-              `Changed to "${presetLabel(preset)}".`,
-            );
-          }}
-        />
-        <ManualModeOption
-          manual={policy.mode === "manual"}
+      <div className="permission-controls">
+        <section aria-labelledby="choice-title">
+          <h3 id="choice-title">How much should homectl decide?</h3>
+          <ModeChooser
+            currentId={savedChoice}
+            choice={choice}
+            onChoice={pickChoice}
+            password={password}
+            onPassword={setPassword}
+            busy={busy}
+            onApply={(preset) => {
+              void change(
+                "/v1/owner/policy/preset",
+                { preset },
+                `Changed to "${presetLabel(preset)}".`,
+              ).then((saved) => {
+                if (saved) setChoice(undefined);
+              });
+            }}
+          />
+          <ManualModeOption
+            manual={policy.mode === "manual"}
+            onError={onError}
+            onSaved={() => {
+              setNotice("Saved. Every change now waits for you.");
+              void load();
+            }}
+          />
+        </section>
+        <AutoModeSection
+          key={policy.revision}
           onError={onError}
-          onSaved={() => {
-            setNotice("Saved. Every change now waits for you.");
-            void load();
-          }}
+          onSaved={load}
+          onConnectHelper={
+            helper === undefined ? undefined : () => setOnboarding({})
+          }
+          custom={savedChoice === undefined}
+          inUse={aiInUse}
         />
-      </section>
+      </div>
 
       {onboarding !== undefined && helper !== undefined ? (
         <AiHelperSheet
@@ -205,17 +218,6 @@ export function PolicyScreen({
           onConnected={finishOnboarding}
         />
       ) : null}
-      <AutoModeSection
-        key={policy.revision}
-        onError={onError}
-        onSaved={load}
-        onConnectHelper={
-          helper === undefined ? undefined : () => setOnboarding({})
-        }
-        custom={savedChoice === undefined}
-        inUse={aiInUse}
-      />
-
       <section aria-labelledby="who-title">
         <h3 id="who-title">Who can do what on your machines?</h3>
         <WhoCanDo

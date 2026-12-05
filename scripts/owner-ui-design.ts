@@ -89,10 +89,13 @@ async function runDesignScenario(
     // Information architecture: the owner's order, and the same order on both
     // layouts. Only the owner's own sections are offered.
     const nav = page.getByRole("navigation", { name: "Owner sections" });
-    const names = await nav.getByRole("button").allTextContents();
-    const order = ["Needs you", "Assistants", "Permissions", "System"].map(
-      (label) => names.findIndex((name) => name.startsWith(label)),
-    );
+    const names = await nav.getByRole("button").allInnerTexts();
+    const order = [
+      "Needs you",
+      "Assistants",
+      viewport.mobile ? "Access" : "Permissions",
+      "System",
+    ].map((label) => names.findIndex((name) => name.startsWith(label)));
     expect(
       order.every((index) => index >= 0),
       names.join(" | "),

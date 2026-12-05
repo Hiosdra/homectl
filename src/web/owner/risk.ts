@@ -35,7 +35,7 @@ export function riskView(level: string | undefined): RiskView {
     case "R3":
       return {
         stripe: "big",
-        label: "Big change",
+        label: "Elevated risk",
         tone: "warn",
         icon: "alert",
         phrase: "a big or risky change",
@@ -69,6 +69,7 @@ export type ActionLabel =
   | "Gives access"
   | "Removes"
   | "Deletes"
+  | "Unclassified command"
   | "Needs a look";
 
 const SETUP_ACTION: Record<string, ActionLabel> = {
@@ -86,7 +87,7 @@ const CLASS_ACTION: Record<string, ActionLabel> = {
   inspect: "Just looks",
   mutation: "Changes things",
   destructive: "Deletes",
-  opaque: "Needs a look",
+  opaque: "Unclassified command",
 };
 
 const ACTION_ICON: Record<ActionLabel, IconName> = {
@@ -96,6 +97,7 @@ const ACTION_ICON: Record<ActionLabel, IconName> = {
   "Gives access": "key",
   Removes: "trash",
   Deletes: "trash",
+  "Unclassified command": "info",
   "Needs a look": "info",
 };
 

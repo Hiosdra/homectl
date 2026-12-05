@@ -73,7 +73,7 @@ async function shots(page: Page, name: string, atTop = true) {
   // and finished animations are waited for so the sheet is not caught half-open.
   if (atTop)
     await page
-      .locator(".dialog-backdrop > div")
+      .getByRole("dialog", { name: SHEET })
       .first()
       .evaluate((panel) => {
         panel.scrollTop = 0;
@@ -100,7 +100,7 @@ async function ensureAskFirst(page: Page, password: string) {
 }
 
 async function openPermissions(page: Page) {
-  await page.getByRole("button", { name: "Permissions", exact: true }).click();
+  await page.getByRole("button", { name: /^(Permissions|Access)$/ }).click();
 }
 
 // Desktop: the whole flow, from choosing an AI choice to a ready helper.
@@ -120,17 +120,34 @@ async function desktopFlow(
     // control. Nothing is saved yet: the saved setting still reads "Ask me first".
     await page.getByLabel(/AI helps with small fixes/).click();
     await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("radio", { name: "Anthropic" }),
-    ).toBeFocused();
+    const provider = dialog.getByRole("combobox", { name: "Provider" });
+    await expect(provider).toBeFocused();
+    await expect(provider).toHaveValue("anthropic");
     await expect(page.getByLabel(/Ask me first/)).toBeChecked();
 
     await shots(page, "desktop-open");
 
-    // Keyboard order: the provider choices are reached in turn with Tab.
+    // The provider picker and key are adjacent in keyboard order.
+    const apiKey = dialog.getByLabel(/^Paste API key/);
+    await expect(apiKey).toBeVisible();
     await page.keyboard.press("Tab");
-    await expect(dialog.getByRole("radio", { name: "OpenAI" })).toBeFocused();
+    await expect(apiKey).toBeFocused();
     await page.keyboard.press("Shift+Tab");
+    await expect(provider).toBeFocused();
+
+    // Changing providers never carries a typed key across destinations.
+    await apiKey.fill("anthropic-fixture-key");
+    const decisionsStatus = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/v1/owner/ai-helper/key-status") &&
+        response.request().postDataJSON().provider === "openai-decisions",
+    );
+    await provider.selectOption("openai-decisions");
+    expect((await decisionsStatus).status()).toBe(200);
+    await expect(dialog.getByText("GPT-6 Luna", { exact: true })).toBeVisible();
+    await expect(apiKey).toHaveValue("");
+    await provider.selectOption("anthropic");
+    await expect(apiKey).toHaveValue("");
 
     // Anthropic with no key anywhere: a plain sentence, and no call to the provider.
     await dialog.getByRole("button", { name: "Refresh list" }).click();
@@ -140,6 +157,7 @@ async function desktopFlow(
     // Cancel leaves the saved setting alone.
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
+    await expect(page.getByLabel(/AI helps with small fixes/)).toBeFocused();
     await expect(page.getByLabel(/Ask me first/)).toBeChecked();
 
     // Escape also cancels.
@@ -151,7 +169,7 @@ async function desktopFlow(
 
     // Custom with an unreachable address: the plain error names the address only.
     await page.getByLabel(/AI helps with small fixes/).click();
-    await dialog.getByRole("radio", { name: "Custom" }).click();
+    await provider.selectOption("custom");
     await dialog.getByLabel("Base URL").fill("http://127.0.0.1:9/v1");
     await dialog.getByRole("button", { name: "Refresh list" }).click();
     const plainError = dialog.getByText(/Could not reach 127\.0\.0\.1:9/);
@@ -175,7 +193,8 @@ async function desktopFlow(
     await expect(dialog.getByText(/Selected:\s*stub-fast/)).toBeVisible();
     await shots(page, "desktop-custom-models");
 
-    // The test call is harmless and reports ready.
+    // Confirmation appears only once the connection test passes.
+    await expect(dialog.getByLabel(/Owner password/)).toHaveCount(0);
     await dialog.getByRole("button", { name: "Test the connection" }).click();
     await expect(dialog.getByText("Your AI helper is ready.")).toBeVisible();
 
@@ -221,7 +240,9 @@ async function phoneFlow(
     await section.getByRole("button", { name: "Change AI helper" }).click();
     const dialog = page.getByRole("dialog", { name: SHEET });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("radio").first()).toBeFocused();
+    await expect(
+      dialog.getByRole("combobox", { name: "Provider" }),
+    ).toBeFocused();
     const box = await dialog.boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(viewport.viewport.width - 1);
     expect(box?.height).toBeGreaterThanOrEqual(viewport.viewport.height - 1);

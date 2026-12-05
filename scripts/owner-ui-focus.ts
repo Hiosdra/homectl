@@ -42,7 +42,8 @@ async function tabStops(page: Page, count: number): Promise<Stop[]> {
       const name = (
         el.getAttribute("aria-label") ??
         labelled ??
-        el.textContent ??
+        // biome-ignore lint/performance/useDomNodeTextContent: responsive labels can be hidden from the user
+        el.innerText ??
         el.tagName
       )
         .replace(/\s+/g, " ")
@@ -85,9 +86,12 @@ export async function runFocusScenario(harness: Harness, viewport: Viewport) {
     // Needs you: the sections come first, in the order the owner reads them.
     const inbox = await tabStops(page, 12);
     expectRingedAndVisible(inbox, `${viewport.name} Needs you`);
-    const sections = ["Needs you", "Assistants", "Permissions", "System"].map(
-      (name) => indexOf(inbox, name),
-    );
+    const sections = [
+      "Needs you",
+      "Assistants",
+      viewport.mobile ? "Access" : "Permissions",
+      "System",
+    ].map((name) => indexOf(inbox, name));
     expect(
       sections.every((index) => index >= 0),
       `${viewport.name} order: ${inbox.map((stop) => stop.name).join(" | ")}`,
@@ -155,7 +159,7 @@ export async function runFocusScenario(harness: Harness, viewport: Viewport) {
       await tabStops(page, 12),
       `${viewport.name} assistants`,
     );
-    await page.getByRole("button", { name: /^Permissions/ }).click();
+    await page.getByRole("button", { name: /^(Permissions|Access)$/ }).click();
     await page
       .getByRole("heading", { name: "Permissions", exact: true })
       .waitFor();
@@ -178,7 +182,9 @@ async function runDevicesFocus(harness: Harness, viewport: Viewport) {
   try {
     await serveWorkspace(page, stub, harness.password);
     await signIn(page, harness);
-    await page.getByRole("button", { name: /^Devices & backup/ }).click();
+    await page
+      .getByRole("button", { name: /^(Devices & backup|Devices)(?: \d+)?$/ })
+      .click();
     await page.getByRole("heading", { name: "Devices & backup" }).waitFor();
 
     // Pairing: from the password field, the next stop is the make-code button. The

@@ -36,7 +36,7 @@ import { ContextSwitcher } from "./context-switcher";
 import { useOwnerLive } from "./live";
 import { OverviewScreen } from "./overview";
 import { PolicyScreen } from "./policy";
-import { type Route, parseRoute } from "./route";
+import { useRoute } from "./use-route";
 import { SecretScreen } from "./secret";
 import { SignInScreen } from "./signin";
 import { SystemScreen } from "./system";
@@ -81,16 +81,6 @@ const SIGNED_OUT_NOTICE = "Your owner session ended. Sign in again.";
 // workspace is re-read on a timer while the panel is open.
 const WORKSPACE_POLL_MS = 10_000;
 const readWorkspace = readWorkspaceSnapshot;
-
-function useRoute(): [Route, (hash: string) => void] {
-  const [route, setRoute] = useState(() => parseRoute(location.hash));
-  useEffect(() => {
-    const onChange = () => setRoute(parseRoute(location.hash));
-    addEventListener("hashchange", onChange);
-    return () => removeEventListener("hashchange", onChange);
-  }, []);
-  return [route, (hash) => (location.hash = hash)];
-}
 
 function App() {
   const [session, setSession] = useState<Session>({ state: "checking" });
@@ -241,6 +231,7 @@ function App() {
       ? [
           {
             label: "Devices & backup",
+            compactLabel: "Devices",
             hash: "#/workspace",
             name: "workspace" as const,
             icon: "devices" as const,
