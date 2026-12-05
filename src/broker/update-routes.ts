@@ -46,6 +46,8 @@ export interface InstallFacts {
   arch: string;
   execPath: string;
   container: boolean;
+  hardenedWindows?: boolean;
+  serviceUpdates?: boolean;
 }
 
 export interface UpdateStatusView {
@@ -99,6 +101,8 @@ export function blockedReason(facts: InstallFacts): string | undefined {
     return "A package manager owns this install. Update it with that package manager.";
   if (facts.platform !== "win32" || facts.arch !== "x64")
     return "Update from the panel is available for Windows x64 release builds. Install the newer release from the release page on this platform.";
+  if (facts.hardenedWindows && !facts.serviceUpdates)
+    return "This Windows service needs one administrator install to enable updates from the panel.";
   return undefined;
 }
 
@@ -152,6 +156,10 @@ export interface UpdateRoutesOptions {
   facts?: InstallFacts;
   install?: Installer;
   events?: EventsPort;
+  serviceUpdate?: {
+    stage: NonNullable<UpdateApplyOptions["stageService"]>;
+    restart: () => void;
+  };
 }
 
 export class UpdateRoutes implements RouteExtension {
@@ -164,6 +172,8 @@ export class UpdateRoutes implements RouteExtension {
   readonly #install: Installer;
   readonly #checker: UpdateChecker;
   readonly #events: EventsPort | undefined;
+  readonly #serviceUpdate: UpdateRoutesOptions["serviceUpdate"];
+  #applying = false;
   #signed: { version: string; at: number; state: SignatureState } | undefined;
 
   constructor(options: UpdateRoutesOptions = {}) {
@@ -175,6 +185,7 @@ export class UpdateRoutes implements RouteExtension {
     this.#facts = options.facts ?? installFacts();
     this.#install = options.install ?? installRelease;
     this.#events = options.events;
+    this.#serviceUpdate = options.serviceUpdate;
     this.#checker = new UpdateChecker({
       current: this.#current,
       fetch: this.#fetch,
@@ -220,6 +231,21 @@ export class UpdateRoutes implements RouteExtension {
   ) {
     // First: no install is prepared, let alone started, without the owner password.
     await stepUp(input.password);
+    if (this.#applying)
+      throw new HomectlError(4, "An update is already being applied.");
+    this.#applying = true;
+    try {
+      const applied = await this.applyApproved(input);
+      if (this.#serviceUpdate) this.#serviceUpdate.restart();
+      else this.#applying = false;
+      return applied;
+    } catch (error) {
+      this.#applying = false;
+      throw error;
+    }
+  }
+
+  private async applyApproved(input: Record<string, unknown>) {
     const requested = requestedVersion(input.version);
     const reason = blockedReason(this.#facts);
     if (reason) throw new HomectlError(4, `${reason} Nothing was installed.`);
@@ -252,6 +278,9 @@ export class UpdateRoutes implements RouteExtension {
       applied = await this.#install(requested, {
         fetcher: (url) => this.#fetch(url),
         ...(this.#trust ? { trust: this.#trust } : {}),
+        ...(this.#serviceUpdate
+          ? { stageService: this.#serviceUpdate.stage }
+          : {}),
         current: this.#current,
       });
     } catch (error) {

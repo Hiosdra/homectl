@@ -1,5 +1,5 @@
 // `home-ctl daemon run|status|install|uninstall`.
-import { chmod } from "node:fs/promises";
+import { chmod, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { callBroker, findEndpoint } from "../broker/client";
 import { hardenedSupport } from "../broker/hardened-support";
@@ -12,7 +12,13 @@ import {
 } from "../broker/install-windows";
 import { compatPaths, hardenedPaths } from "../broker/paths";
 import { windowsCscPath } from "../broker/windows-service-host";
+import {
+  stageWindowsServiceRelease,
+  windowsServiceUpdates,
+  WINDOWS_UPDATE_EXIT,
+} from "../broker/windows-service-update";
 import type { ReviewerAuthority } from "../core/contracts";
+import { bundled } from "../internal";
 import { run } from "../process";
 import { readPassword } from "../session";
 import { HomectlError } from "../types";
@@ -68,6 +74,12 @@ export async function daemonCommand(
       const { startDaemon } = await import("../broker/daemon");
       const { workspaceFromEnv } = await import("../workspace/wiring");
       const workspace = workspaceFromEnv();
+      const windowsUpdate =
+        mode === "hardened" && process.platform === "win32" && bundled
+          ? windowsServiceUpdates(paths.state, process.env)
+          : undefined;
+      const stop = Promise.withResolvers<number>();
+      const stopForSignal = () => stop.resolve(0);
       const config = {
         mode,
         ...paths,
@@ -77,6 +89,24 @@ export async function daemonCommand(
             ? join(dirname(inventoryPath), "ssh_config")
             : options.sshConfigPath,
         ...(workspace ? { workspace } : {}),
+        ...(windowsUpdate
+          ? {
+              windowsServiceUpdate: {
+                stage: {
+                  root: windowsUpdate.root,
+                  install: (version: string, executable: string) =>
+                    stageWindowsServiceRelease(
+                      windowsUpdate.root,
+                      version,
+                      executable,
+                    ),
+                },
+                // Allow the owner panel to return the response before closing.
+                restart: () =>
+                  setTimeout(() => stop.resolve(WINDOWS_UPDATE_EXIT), 1000),
+              },
+            }
+          : {}),
         ...(process.env.HOMECTL_PANEL_ORIGIN
           ? { panelOrigin: process.env.HOMECTL_PANEL_ORIGIN }
           : {}),
@@ -91,9 +121,8 @@ export async function daemonCommand(
             port: panelPlan.port,
           })
         : await startDaemon(config);
-      const stop = Promise.withResolvers<void>();
-      process.once("SIGINT", stop.resolve);
-      process.once("SIGTERM", stop.resolve);
+      process.once("SIGINT", stopForSignal);
+      process.once("SIGTERM", stopForSignal);
       try {
         // Hardened agents of any local user may connect. The token is the check.
         if (mode === "hardened" && paths.listen.kind === "unix")
@@ -107,13 +136,14 @@ export async function daemonCommand(
           { running: true, mode, address, ...(panel ? { panel } : {}) },
           `homectl broker running (${mode}) on ${address}.${panel ? ` Owner panel: ${panel}.` : ""} Press Ctrl+C to stop.`,
         );
-        await stop.promise;
+        if (windowsUpdate)
+          await writeFile(windowsUpdate.ready, "", { flag: "wx" });
+        return await stop.promise;
       } finally {
-        process.off("SIGINT", stop.resolve);
-        process.off("SIGTERM", stop.resolve);
+        process.off("SIGINT", stopForSignal);
+        process.off("SIGTERM", stopForSignal);
         await daemon.stop();
       }
-      return 0;
     }
     case "panel": {
       // The owner web panel. It needs the broker started with the same
