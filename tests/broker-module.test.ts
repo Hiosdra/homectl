@@ -25,6 +25,7 @@ import { parseInventory } from "../src/inventory";
 import { runTool } from "../src/mcp/tools";
 import { certificateDigest } from "../src/modules/unifi/client";
 import { inventoryText } from "./proxmox-test-inventory";
+import { WHY } from "./request-context-fixture";
 import { fakeConsole, UNIFI_TEST_CERT } from "./unifi-fixture";
 
 setDefaultTimeout(60_000);
@@ -92,7 +93,7 @@ async function makeBroker() {
 }
 
 const unifi = (broker: Broker, input: Record<string, unknown>, who = agent) =>
-  agentMethod(broker, "/v1/module", { module: "unifi", ...input }, who);
+  agentMethod(broker, "/v1/module", { ...WHY, module: "unifi", ...input }, who);
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "homectl-broker-unifi-"));
@@ -117,7 +118,7 @@ describe("UniFi through the broker", () => {
     const result = await runTool(
       { call: (path, input) => agentMethod(broker, path, input, agent) },
       "unifi",
-      { method: "GET", path: "stat/device" },
+      { ...WHY, method: "GET", path: "stat/device" },
     );
     expect(result.isError).toBe(false);
     await broker.settled();
@@ -225,7 +226,7 @@ describe("UniFi through the broker", () => {
       unifi(broker, { method: "GET", path: "rest/account" }),
     ).rejects.toThrow("not in homectl's list");
     await expect(
-      agentMethod(broker, "/v1/module", { module: "proxmox" }, agent),
+      agentMethod(broker, "/v1/module", { ...WHY, module: "proxmox" }, agent),
     ).rejects.toThrow("use their own tool");
     await writeFile(
       inventoryPath,

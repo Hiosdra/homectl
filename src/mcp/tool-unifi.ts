@@ -1,5 +1,6 @@
 // The UniFi module's MCP tool (src/modules/unifi). Kept apart from tools.ts so
 // each module's tool lives in its own file.
+import { REQUEST_CONTEXT } from "./request-context-fields";
 import type { ToolDefinition } from "./tools";
 
 type Schema = Record<string, unknown>;
@@ -35,14 +36,10 @@ export const UNIFI_TOOL: ToolDefinition = {
         description: "JSON body for POST and PUT. No secrets or x_ fields.",
       },
       task: TASK_ID,
-      narrative: {
-        type: "string",
-        maxLength: 1000,
-        description: "Why you need this. Shown to the owner as untrusted text.",
-      },
+      ...REQUEST_CONTEXT,
       waitMs: WAIT_MS,
     },
-    ["method", "path"],
+    ["method", "path", "context", "purpose"],
   ),
   readOnly: false,
   untrusted: true,
