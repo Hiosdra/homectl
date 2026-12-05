@@ -32,6 +32,7 @@ import {
   providerLabel,
   statusSentence,
 } from "./ai-helper-copy";
+import { HelperHealthPanel } from "./ai-helper-health";
 import { Icon } from "./icons";
 import { Badge, Field, Notice, PasswordStep } from "./ui";
 
@@ -207,6 +208,12 @@ function AutoModeEditor({
               : "Not set up"}
         </Badge>
       </div>
+      {reviewer.provider !== undefined ? (
+        <HelperHealthPanel
+          fallback={reviewer.fallback}
+          refreshKey={view.revision}
+        />
+      ) : null}
       <div className="row">
         <button
           type="button"

@@ -73,11 +73,18 @@ export function windowsElevationNotice(
   ].join("\n");
 }
 
-export function buildWindowsElevationScript(argv: string[]): string {
+export function buildWindowsElevationScript(
+  argv: string[],
+  panelOrigin?: string,
+): string {
   const [exe = process.execPath, ...rest] = argv;
   const argArray = rest.map(psQuote).join(", ");
+  // RunAs starts a new process whose environment can differ from the caller's.
+  const panelEnv = panelOrigin
+    ? `$env:HOMECTL_PANEL_ORIGIN = ${psQuote(panelOrigin)}\n`
+    : "";
   return `$ErrorActionPreference='Continue'
-$exe = ${psQuote(exe)}
+${panelEnv}$exe = ${psQuote(exe)}
 $argsList = @(${argArray})
 & $exe @argsList
 $code = $LASTEXITCODE
@@ -88,12 +95,15 @@ if ($code -ne 0) {
 exit $code`;
 }
 
-export function runElevatedWindows(argv: string[]): {
+export function runElevatedWindows(
+  argv: string[],
+  panelOrigin?: string,
+): {
   exitCode: number;
   cancelled: boolean;
 } {
   const inner = Buffer.from(
-    buildWindowsElevationScript(argv),
+    buildWindowsElevationScript(argv, panelOrigin),
     "utf16le",
   ).toString("base64");
   const launcher = `$ErrorActionPreference='Stop'

@@ -132,7 +132,7 @@ describe("the default view has no technical words", () => {
     expect(PRESETS.map((preset) => preset.label)).toEqual([
       "Ask me first",
       "AI helps with small fixes",
-      "AI decides more",
+      "AI rarely asks",
     ]);
     expect(presetLabel(undefined)).toBe("Custom");
   });

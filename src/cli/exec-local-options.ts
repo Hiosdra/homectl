@@ -8,6 +8,15 @@ import { planExecution } from "../policies";
 import { HomectlError } from "../types";
 
 export function checkLocalExecOptions(cliArgs: string[]): void {
+  if (
+    cliArgs.some(
+      (arg) => arg === "--context-file" || arg.startsWith("--context-file="),
+    )
+  )
+    throw new HomectlError(
+      2,
+      "--context-file needs the homectl broker and an agent connection",
+    );
   if (cliArgs.includes("--task"))
     throw new HomectlError(
       2,

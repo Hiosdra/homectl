@@ -13,6 +13,7 @@ import { agentCommand } from "./agent-command";
 import { checkLocalExecOptions, previewExec } from "./exec-local-options";
 import { paths } from "../setup";
 import { HomectlError } from "../types";
+import { readContextFile } from "./request-context-file";
 import { ownerCommand } from "./owner-commands";
 import { formatHuman } from "./output";
 import { workspaceCommand } from "./workspace-commands";
@@ -151,6 +152,7 @@ export async function brokerCommand(
       inventory: { type: "string" },
       impact: { type: "string" },
       context: { type: "string" },
+      "context-file": { type: "string" },
       purpose: { type: "string" },
       wait: { type: "string" },
       task: { type: "string" },
@@ -192,6 +194,19 @@ export async function brokerCommand(
         emit(preview, formatHuman(preview, "exec"));
         return 0;
       }
+      const contextFile = v["context-file"];
+      if (
+        contextFile !== undefined &&
+        (v.context !== undefined || v.purpose !== undefined)
+      )
+        throw new HomectlError(
+          2,
+          "Use --context-file or --context and --purpose",
+        );
+      const requestContext =
+        contextFile === undefined
+          ? { context: v.context, purpose: v.purpose }
+          : await readContextFile(contextFile);
       const auth = await agentAuth(inventoryPath);
       const view = await callWithWait(
         (path, body) => callBroker(path, body, auth),
@@ -202,8 +217,7 @@ export async function brokerCommand(
           ...(v.impact ? { impact: v.impact } : {}),
           ...(v.task ? { task: v.task } : {}),
           // The broker refuses a request without both, with a message saying so.
-          ...(v.context ? { context: v.context } : {}),
-          ...(v.purpose ? { purpose: v.purpose } : {}),
+          ...requestContext,
           waitMs,
         },
       );

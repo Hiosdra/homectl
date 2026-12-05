@@ -2,10 +2,10 @@
 // Alerts are built only from the broker's pending lists, never from the stream
 // payload. Text names the client and the host, never the command, the agent's
 // narrative, the purpose of a secret or any value. The link is a section plus
-// a request id, with no token. Nothing is cached by a service worker: the panel
-// registers none.
+// a request id, with no token. Background approvals use Web Push when enabled.
 
 import { displayName } from "./plain-words";
+import { pushIsEnabled } from "./push-api";
 
 export type AlertPermission = "unsupported" | "default" | "granted" | "denied";
 
@@ -112,6 +112,18 @@ export async function askForAlerts(): Promise<AlertPermission> {
 // Shows one OS notification. The tag is the canonical key, so the OS also
 // merges a repeat. Clicking focuses the panel and opens the item's section.
 export function showAlert(alert: Alert): void {
+  if (!alert.key.startsWith("approval:")) {
+    showLocalAlert(alert);
+    return;
+  }
+  void pushIsEnabled()
+    .catch(() => false)
+    .then((enabled) => {
+      if (!enabled) showLocalAlert(alert);
+    });
+}
+
+function showLocalAlert(alert: Alert): void {
   try {
     const note = new Notification(alert.title, {
       body: alert.body,

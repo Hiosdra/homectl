@@ -14,13 +14,15 @@ const browser = await chromium.launch();
 const images: Buffer[] = [];
 try {
   const page = await browser.newPage();
-  for (const size of sizes) {
+  for (const size of [...sizes, 192, 512]) {
     await page.setViewportSize({ width: size, height: size });
     const body = svg.replace("<svg ", `<svg width="${size}" height="${size}" `);
     await page.setContent(
       `<html><body style="margin:0;background:transparent">${body}</body></html>`,
     );
-    images.push(await page.screenshot({ omitBackground: true }));
+    const png = await page.screenshot({ omitBackground: true });
+    if (sizes.includes(size)) images.push(png);
+    else await writeFile(join(root, "assets", `homectl-${size}.png`), png);
   }
 } finally {
   await browser.close();

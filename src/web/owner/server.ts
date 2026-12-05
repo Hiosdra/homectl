@@ -3,7 +3,10 @@
 // default; HOMECTL_PANEL_LISTEN opts into another address (binding.ts). It holds
 // no secrets and no owner session of its own; the broker's hc_owner cookie does
 // the work.
+import icon192 from "../../../assets/homectl-192.png" with { type: "file" };
+import icon512 from "../../../assets/homectl-512.png" with { type: "file" };
 import { FAVICON_SVG } from "./favicon";
+import { OWNER_MANIFEST, OWNER_WORKER } from "./pwa-assets";
 import { resolve } from "node:path";
 import { findEndpoint } from "../../broker/client";
 import type { Endpoint } from "../../broker/paths";
@@ -41,7 +44,7 @@ export interface OwnerPanel {
 
 const SECURITY_HEADERS = {
   "content-security-policy":
-    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   "x-frame-options": "DENY",
   "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff",
@@ -94,11 +97,21 @@ export async function startOwnerPanel(
       options.endpoint ?? findEndpoint(options.inventoryPath),
   });
   const host = binding.host;
-  const files: Record<string, { body: string; type: string }> = {
+  const files: Record<string, { body: string | Blob; type: string }> = {
     "/": { body: OWNER_HTML, type: "text/html; charset=utf-8" },
     "/index.html": { body: OWNER_HTML, type: "text/html; charset=utf-8" },
     "/owner.js": { body: script, type: "text/javascript; charset=utf-8" },
     "/owner.css": { body: OWNER_CSS, type: "text/css; charset=utf-8" },
+    "/manifest.webmanifest": {
+      body: OWNER_MANIFEST,
+      type: "application/manifest+json",
+    },
+    "/owner-worker.js": {
+      body: OWNER_WORKER,
+      type: "text/javascript; charset=utf-8",
+    },
+    "/app-192.png": { body: Bun.file(icon192), type: "image/png" },
+    "/app-512.png": { body: Bun.file(icon512), type: "image/png" },
     "/favicon.svg": { body: FAVICON_SVG, type: "image/svg+xml" },
   };
   if (!binding.loopback) console.warn(nonLoopbackWarning(binding));

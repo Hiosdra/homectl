@@ -84,16 +84,42 @@ export async function runPermissionsWordingScenario(
     await expect(details.getByLabel("Assistant")).toBeVisible();
     await expect(details.getByLabel("Machine")).toBeVisible();
 
-    // Picking an AI choice while no helper is set up opens "Connect your AI
-    // helper" at once (0.3). Nothing is saved; Escape keeps "Ask me first". The
-    // helper's address fields are checked where a helper is ready, in the
-    // Auto Mode and onboarding scenarios.
-    await page.getByLabel(/AI helps with small fixes/).click();
-    await expect(
-      page.getByRole("dialog", { name: "Connect your AI helper" }),
-    ).toBeVisible();
+    const scale = page.locator(".approval-mode");
+    const ask = scale.getByRole("radio", { name: "Ask me first" });
+    const routine = scale.getByRole("radio", {
+      name: "AI helps with small fixes",
+    });
+    const delegated = scale.getByRole("radio", { name: "AI rarely asks" });
+    const dialog = page.getByRole("dialog", { name: "Connect your AI helper" });
+
+    if (!viewport.mobile) {
+      await delegated.hover();
+      await expect(scale.locator(".approval-explanation")).toContainText(
+        "Risky, unclear or admin requests still ask you.",
+      );
+      await expect(ask).toBeChecked();
+    }
+
+    await ask.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(routine).toBeChecked();
+    await expect(dialog).toHaveCount(0);
+    await delegated.click();
+    await expect(delegated).toBeChecked();
+    await expect(scale.locator(".approval-explanation")).toContainText(
+      "Risky, unclear or admin requests still ask you.",
+    );
+    await expect(scale.getByText("Saved setting")).toContainText(
+      "Ask me first",
+    );
+    const connect = scale.getByRole("button", { name: "Connect AI helper" });
+    await connect.click();
+    await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByLabel(/Ask me first/)).toBeChecked();
+    await expect(connect).toBeFocused();
+    await expect(scale.getByText("Saved setting")).toContainText(
+      "Ask me first",
+    );
     await noOverflow(page);
   } finally {
     await context.close();

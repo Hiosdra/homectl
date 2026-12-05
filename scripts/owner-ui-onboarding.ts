@@ -116,14 +116,19 @@ async function desktopFlow(
     await ensureAskFirst(page, harness.password);
     const dialog = page.getByRole("dialog", { name: SHEET });
 
-    // Choosing an AI choice opens onboarding at once, with focus on the first
-    // control. Nothing is saved yet: the saved setting still reads "Ask me first".
+    // Selecting a level previews it. Open onboarding with the explicit button.
+    const connectHelper = page.getByRole("button", {
+      name: "Connect AI helper",
+      exact: true,
+    });
+    const savedMode = page.locator(".approval-mode").getByText("Saved setting");
     await page.getByLabel(/AI helps with small fixes/).click();
+    await connectHelper.click();
     await expect(dialog).toBeVisible();
     const provider = dialog.getByRole("combobox", { name: "Provider" });
     await expect(provider).toBeFocused();
     await expect(provider).toHaveValue("anthropic");
-    await expect(page.getByLabel(/Ask me first/)).toBeChecked();
+    await expect(savedMode).toContainText("Ask me first");
 
     await shots(page, "desktop-open");
 
@@ -157,18 +162,18 @@ async function desktopFlow(
     // Cancel leaves the saved setting alone.
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByLabel(/AI helps with small fixes/)).toBeFocused();
-    await expect(page.getByLabel(/Ask me first/)).toBeChecked();
+    await expect(connectHelper).toBeFocused();
+    await expect(savedMode).toContainText("Ask me first");
 
     // Escape also cancels.
-    await page.getByLabel(/AI helps with small fixes/).click();
+    await connectHelper.click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await expect(page.getByLabel(/Ask me first/)).toBeChecked();
+    await expect(savedMode).toContainText("Ask me first");
 
     // Custom with an unreachable address: the plain error names the address only.
-    await page.getByLabel(/AI helps with small fixes/).click();
+    await connectHelper.click();
     await provider.selectOption("custom");
     await dialog.getByLabel("Base URL").fill("http://127.0.0.1:9/v1");
     await dialog.getByRole("button", { name: "Refresh list" }).click();

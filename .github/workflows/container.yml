@@ -12,6 +12,8 @@ on:
       - ".dockerignore"
       - "package.json"
       - "bun.lock"
+      - "assets/homectl-192.png"
+      - "assets/homectl-512.png"
       - "src/**"
       - "schema/**"
       - "skills/**"

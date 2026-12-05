@@ -141,6 +141,32 @@ describe("Windows hardened service install plan", () => {
     expect(script).toContain("'daemon', 'install', '--inventory'");
     expect(script).toContain("if ($code -ne 0)");
     expect(script).toContain("exit $code");
+    expect(script).not.toContain("$env:HOMECTL_PANEL_ORIGIN");
+  });
+
+  test("passes the exact HTTPS panel origin to the process launched after elevation", () => {
+    const origin = "https://homectl.lan.example.test:8443";
+    const script = buildWindowsElevationScript(
+      [process.execPath, "-e", "console.log(process.env.HOMECTL_PANEL_ORIGIN)"],
+      origin,
+    );
+    expect(script).toContain(`$env:HOMECTL_PANEL_ORIGIN = '${origin}'`);
+    if (process.platform !== "win32") return;
+
+    const env = { ...process.env };
+    delete env.HOMECTL_PANEL_ORIGIN;
+    const result = Bun.spawnSync(
+      [
+        "powershell.exe",
+        "-NoProfile",
+        "-NonInteractive",
+        "-EncodedCommand",
+        Buffer.from(script, "utf16le").toString("base64"),
+      ],
+      { env, windowsHide: true },
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout.toString().trim()).toBe(origin);
   });
 
   test("explains why administrator permission is needed once before UAC", () => {

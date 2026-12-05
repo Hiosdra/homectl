@@ -8,7 +8,7 @@ import { openMoreOptions } from "./owner-ui-waiting";
 import { runAutoModeScenario } from "./owner-ui-auto-mode";
 import { runPermissionsWordingScenario } from "./owner-ui-permissions";
 import { runContextScenario, runNoWorkspaceContext } from "./owner-ui-context";
-import { runNotificationScenario } from "./owner-ui-notify";
+import { runNotificationScenario, runPwaScenario } from "./owner-ui-notify";
 import { runRestoreScenario } from "./owner-ui-restore";
 import { runSystemScenario } from "./owner-ui-system";
 import {
@@ -290,5 +290,6 @@ export async function runOwnerExtensionScenarios(harness: Harness) {
     await runSystemScenario(harness, viewport);
     await runNotificationScenario(harness, viewport, "granted");
     await runNotificationScenario(harness, viewport, "denied");
+    if (viewport.mobile) await runPwaScenario(harness, viewport);
   }
 }

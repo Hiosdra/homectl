@@ -124,21 +124,10 @@ export function PolicyScreen({
   const savedChoice = presetOf(policy);
   const aiInUse = policy.mode === "auto";
 
-  // Picking an AI choice while no helper is set up opens the onboarding at once.
-  // Nothing is saved until the owner confirms there; Cancel keeps the setting.
   const pickChoice = (next: PresetId) => {
     if (busy) return;
     setPassword("");
     setError(undefined);
-    if (
-      (next === "routine" || next === "delegated") &&
-      !reviewerReady &&
-      helper !== undefined
-    ) {
-      setChoice(undefined);
-      setOnboarding({ preset: next });
-      return;
-    }
     setChoice(next);
   };
   const finishOnboarding = (view: AutoModeView) => {
@@ -179,6 +168,11 @@ export function PolicyScreen({
             password={password}
             onPassword={setPassword}
             busy={busy}
+            onConnect={
+              helper && !reviewerReady
+                ? (preset) => setOnboarding({ preset })
+                : undefined
+            }
             onApply={(preset) => {
               void change(
                 "/v1/owner/policy/preset",

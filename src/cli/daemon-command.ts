@@ -208,6 +208,12 @@ export async function daemonCommand(
     case "install":
     case "uninstall": {
       const isWin = process.platform === "win32";
+      const panelOrigin =
+        isWin && action === "install"
+          ? process.env.HOMECTL_PANEL_ORIGIN?.trim()
+          : undefined;
+      if (panelOrigin && /[\r\n]/.test(panelOrigin))
+        throw new HomectlError(2, "HOMECTL_PANEL_ORIGIN must be a single URL.");
       const plan =
         action === "install"
           ? installPlan({
@@ -218,9 +224,7 @@ export async function daemonCommand(
               ...(isWin
                 ? {
                     cscAvailable: await Bun.file(windowsCscPath()).exists(),
-                    ...(process.env.HOMECTL_PANEL_ORIGIN
-                      ? { panelOrigin: process.env.HOMECTL_PANEL_ORIGIN }
-                      : {}),
+                    ...(panelOrigin ? { panelOrigin } : {}),
                   }
                 : {}),
             })
@@ -262,13 +266,16 @@ export async function daemonCommand(
         console.error(
           `Requesting administrator permission (UAC) to ${action} the homectl Windows service…`,
         );
-        const elevated = runElevatedWindows([
-          ...selfExecutable(),
-          "daemon",
-          action,
-          "--inventory",
-          options.inventoryPath,
-        ]);
+        const elevated = runElevatedWindows(
+          [
+            ...selfExecutable(),
+            "daemon",
+            action,
+            "--inventory",
+            options.inventoryPath,
+          ],
+          panelOrigin,
+        );
         if (elevated.cancelled)
           throw new HomectlError(
             3,

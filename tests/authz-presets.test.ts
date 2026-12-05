@@ -79,7 +79,7 @@ describe("AI helper presets", () => {
     expect(policy.reviewer.authority).toBe("routine");
   });
 
-  test("AI decides more is auto mode with delegated authority", () => {
+  test("AI rarely asks is auto mode with delegated authority", () => {
     const policy = defaultPolicy("delegated", 0);
     expect(policy.mode).toBe("auto");
     expect(policy.reviewer.authority).toBe("delegated");

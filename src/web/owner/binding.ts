@@ -46,7 +46,11 @@ export function panelBinding(options: {
       2,
       `${PANEL_LISTEN_ENV} must be an IP address, such as 127.0.0.1 or 0.0.0.0`,
     );
-  if (hostname === "127.0.0.1" || hostname === "::1") {
+  const loopback = hostname === "127.0.0.1" || hostname === "::1";
+  const raw = options.origin?.trim() ?? "";
+  // An explicit HTTPS origin lets a trusted proxy terminate TLS while
+  // the upstream HTTP listener stays private on loopback.
+  if (loopback && !/^https:/i.test(raw)) {
     const shown = hostname === "::1" ? "[::1]" : "127.0.0.1";
     return {
       hostname,
@@ -55,7 +59,6 @@ export function panelBinding(options: {
       loopback: true,
     };
   }
-  const raw = options.origin?.trim() ?? "";
   if (raw === "")
     throw new HomectlError(
       2,
@@ -84,7 +87,7 @@ export function panelBinding(options: {
       2,
       `Listening on ${hostname} with a plain http origin would send the owner password and session cookie unencrypted. Use an https origin behind a reverse proxy you run, or reach the panel through an SSH tunnel to 127.0.0.1. To accept plain http on a network you trust, set ${PANEL_INSECURE_HTTP_ENV}=1.`,
     );
-  return { hostname, origin: url.origin, host: url.host, loopback: false };
+  return { hostname, origin: url.origin, host: url.host, loopback };
 }
 
 // The insecure-http opt-in as the environment states it. Only "1" counts.
