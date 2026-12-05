@@ -112,6 +112,8 @@ export function operationFingerprint(
     | "machineHash"
     | "proxmox"
     | "providerHash"
+    | "module"
+    | "moduleHash"
     | "setup"
   > & { id: string },
 ): string {
@@ -142,6 +144,8 @@ export function operationFingerprint(
     machineHash: op.machineHash,
     ...(op.proxmox === undefined ? {} : { proxmox: op.proxmox }),
     ...(op.providerHash === undefined ? {} : { providerHash: op.providerHash }),
+    ...(op.module === undefined ? {} : { module: op.module }),
+    ...(op.moduleHash === undefined ? {} : { moduleHash: op.moduleHash }),
   });
 }
 
@@ -198,11 +202,21 @@ export function toView(
   };
 }
 
+// Proxmox and module operations are typed requests: never remembered as rules.
+export function isTyped(op: Pick<BrokerOperation, "proxmox" | "module">) {
+  return op.proxmox !== undefined || op.module !== undefined;
+}
+
 export function actionOf(op: BrokerOperation): ActionRequest {
   return {
     client: op.client,
     ...(op.task ? { task: op.task } : {}),
-    kind: op.proxmox === undefined ? "exec" : "proxmox",
+    kind:
+      op.module !== undefined
+        ? "module"
+        : op.proxmox === undefined
+          ? "exec"
+          : "proxmox",
     host: op.host,
     argv: op.argv,
     sudo: op.sudo,

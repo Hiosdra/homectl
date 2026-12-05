@@ -207,6 +207,44 @@ export class VaultService implements OwnerVerifier, RouteExtension {
     return this.proxmoxHeader(meta.id);
   };
 
+  // A module's local account (UniFi): UserName and Password of one non-admin
+  // vault entry. Read at run time from the unlocked vault; never stored elsewhere.
+  moduleCredentials = async (
+    entry: string,
+  ): Promise<{ username: string; password: string }> => {
+    if (!this.options.session.check())
+      throw new HomectlError(5, "Unlock the broker vault first");
+    const matches = this.options.session
+      .listEntries()
+      .filter((meta) => meta.name === entry);
+    const meta = matches[0];
+    if (matches.length !== 1 || !meta || meta.admin)
+      throw new HomectlError(3, "The module's vault entry is missing");
+    const fields = this.options.session.getSecret(meta.id);
+    const username = fields.UserName ?? "";
+    const password = fields.Password ?? "";
+    if (!username || !password)
+      throw new HomectlError(
+        3,
+        "The module's vault entry has no name or password",
+      );
+    return { username, password };
+  };
+
+  // Saves a module's local account in the vault (the panel's Integrations form).
+  saveModuleCredentials = async (
+    entry: string,
+    username: string,
+    password: string,
+  ): Promise<void> => {
+    if (!this.options.session.check())
+      throw new HomectlError(5, "Unlock the broker vault first");
+    await this.options.session.putSecret(entry, {
+      UserName: username,
+      Password: password,
+    });
+  };
+
   activateProxmoxToken = async (
     provider: string,
     entry: string,

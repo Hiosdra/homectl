@@ -5,6 +5,7 @@ import { parse, stringify } from "yaml";
 import schema from "../../schema/inventory.schema.json";
 import { atomicReplace, privateDirectory, protect } from "../platform";
 import { idleSeconds, ttlSeconds } from "../session/config";
+import { MODULES, moduleEnabled, storedSettings } from "../modules/registry";
 import { HomectlError, type Inventory, type Machine } from "../types";
 
 const validate = new Ajv({ allErrors: true, strict: false }).compile(schema);
@@ -119,6 +120,23 @@ export function parseInventory(text: string): Inventory {
       throw new HomectlError(2, "Proxmox storages must be unique");
     if (p.templates && new Set(p.templates).size !== p.templates.length)
       throw new HomectlError(2, "Proxmox templates must be unique");
+  }
+  // A module that is on must have complete settings and its own target name; one
+  // that is off may keep partial settings while the owner sets it up.
+  for (const module of MODULES) {
+    if (!moduleEnabled(inventory, module.id)) continue;
+    if (
+      module.target !== undefined &&
+      Object.hasOwn(inventory.machines, module.target)
+    )
+      throw new HomectlError(
+        2,
+        `The machine name ${module.target} is used by the ${module.title} module`,
+      );
+    const settings = storedSettings(inventory, module.id);
+    if (settings !== undefined) module.parseConfig(settings);
+    else if (module.fields.length > 0)
+      throw new HomectlError(2, `${module.title} is on but not set up`);
   }
   return inventory;
 }

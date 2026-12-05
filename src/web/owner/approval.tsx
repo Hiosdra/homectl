@@ -45,6 +45,7 @@ import {
   ProxmoxDetailRows,
   proxmoxTitle,
 } from "./proxmox";
+import { ModuleDetailRows } from "./module-details";
 import {
   FingerprintConfirm,
   fingerprintConfirmed,
@@ -270,6 +271,7 @@ export function ApprovalScreen({
               {operation.sudo ? " · runs with sudo" : ""}
             </dd>
             <ProxmoxDetailRows operation={operation} />
+            <ModuleDetailRows operation={operation} />
             <SetupDetailRows operation={operation} />
             <dt>Requested by</dt>
             <dd>

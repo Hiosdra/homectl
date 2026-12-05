@@ -29,14 +29,17 @@ export async function agentMethod(
         hosts: client.hosts,
       };
     case "/v1/exec":
-    case "/v1/proxmox": {
+    case "/v1/proxmox":
+    case "/v1/module": {
       const { waitMs, ...raw } = input;
       // The owner decides with the assistant's own account of the work.
       const rest = withRequestContext(raw);
       const view =
         path === "/v1/exec"
           ? await broker.exec(client, rest)
-          : await broker.proxmox(client, rest);
+          : path === "/v1/proxmox"
+            ? await broker.proxmox(client, rest)
+            : await broker.module(client, rest);
       return typeof waitMs === "number" && view.state !== "denied"
         ? broker.wait(client, view.id, Math.min(waitMs, WAIT_CHUNK_MS))
         : view;

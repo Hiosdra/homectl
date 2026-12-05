@@ -18,8 +18,10 @@ export function proxmoxTitle(operation: PendingOperation): string {
   return `${sentenceCase(label)} on ${operation.host}?`;
 }
 
+// Proxmox and integration-module requests: titled by their impact, approved
+// once, never remembered as a rule.
 export function isProxmoxOperation(operation: PendingOperation): boolean {
-  return operation.proxmox !== undefined;
+  return operation.proxmox !== undefined || operation.module !== undefined;
 }
 
 // Parameter rows for Details. Values under secret-looking names are hidden; the

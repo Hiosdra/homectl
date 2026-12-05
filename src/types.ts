@@ -43,6 +43,9 @@ export interface Inventory {
   session?: { ttl: string; database: string; idle?: string };
   machines: Record<string, Machine>;
   providers?: Record<string, ProviderConfig>;
+  // Integration modules (src/modules): an on/off switch plus the module's own
+  // settings. Secrets are never stored here, only the name of their vault entry.
+  modules?: Record<string, { enabled?: boolean } & Record<string, unknown>>;
 }
 export interface ExecutionPlan {
   host: string;

@@ -12,7 +12,14 @@ import type {
   Risk,
   TaskRecord,
 } from "../core/contracts";
-import type { Machine, ProcessResult, ProviderConfig } from "../types";
+import type {
+  Inventory,
+  Machine,
+  ProcessResult,
+  ProviderConfig,
+} from "../types";
+import type { ModulesPort } from "./module-exec";
+import type { ModuleOperationRequest } from "./module-plan";
 import type { ProxmoxPort } from "./proxmox-exec";
 import type { ProxmoxOperationRequest } from "./proxmox-plan";
 import type { ScanRecord } from "./scan-records";
@@ -97,6 +104,10 @@ export interface BrokerOperation {
   // approve it, and its plain-language area. argv above is display only.
   proxmox?: ProxmoxOperationRequest;
   providerHash?: string;
+  // Integration-module requests: the module and its validated request, and the
+  // fingerprint of the module's settings at plan time.
+  module?: ModuleOperationRequest;
+  moduleHash?: string;
   ownerOnly?: boolean;
   area?: string;
   // Setup requests (see setup-request.ts): the validated request, the key the
@@ -181,6 +192,8 @@ export interface InventoryPort {
   hosts(): Promise<string[]>;
   // The Proxmox provider that names this host, if any (Proxmox requests only).
   providerFor?(host: string): Promise<ProviderConfig | undefined>;
+  // The whole inventory (integration modules only).
+  load?(): Promise<Inventory>;
 }
 
 export interface ExecutorPort {
@@ -193,6 +206,8 @@ export interface ExecutorPort {
   }): Promise<ProcessResult>;
   // The Proxmox API transport. Absent: Proxmox operations fail before any request.
   proxmox?: ProxmoxPort;
+  // Integration modules. Absent: module operations fail before any request.
+  modules?: ModulesPort;
   // The owner's setup routes. Absent: setup requests are refused at planning.
   setup?: SetupPort;
 }

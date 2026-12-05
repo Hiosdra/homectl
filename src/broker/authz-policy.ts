@@ -30,12 +30,33 @@ export interface AuthzPolicyOptions {
   reviewerTimeoutMs?: number;
 }
 
+// Policy files written before integration modules hold the built-in read rule
+// with kinds exec and proxmox. Its meaning is "read-only inspection", so module
+// reads join it here, in memory only; the file and its revision are unchanged.
+function withModuleReads(document: PolicyDocument): PolicyDocument {
+  const rules = document.rules.map((rule) =>
+    rule.id === "default-inspect" &&
+    rule.match.kinds?.length === 2 &&
+    rule.match.kinds.includes("exec") &&
+    rule.match.kinds.includes("proxmox")
+      ? {
+          ...rule,
+          match: {
+            ...rule.match,
+            kinds: [...rule.match.kinds, "module" as const],
+          },
+        }
+      : rule,
+  );
+  return { ...document, rules };
+}
+
 export class AuthzPolicy implements PolicyPort {
   constructor(private readonly options: AuthzPolicyOptions) {}
 
   async document(): Promise<PolicyDocument> {
     try {
-      return await loadPolicy(this.options.path);
+      return withModuleReads(await loadPolicy(this.options.path));
     } catch (error) {
       if (
         error instanceof HomectlError &&

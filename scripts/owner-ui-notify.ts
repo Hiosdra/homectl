@@ -59,7 +59,8 @@ export async function runNotificationScenario(
     ).toBeVisible();
     await page.getByRole("button", { name: "Turn on notifications" }).click();
     if (answer === "granted") {
-      await expect(page.getByText("On", { exact: true })).toBeVisible({
+      const notifications = page.getByRole("region", { name: "Notifications" });
+      await expect(notifications.getByText("On", { exact: true })).toBeVisible({
         timeout: 10_000,
       });
     } else {
