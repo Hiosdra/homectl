@@ -192,6 +192,7 @@ export function windowsPlan(options: {
     endpoint: paths.endpoint,
     panelOrigin: options.panelOrigin ?? DEFAULT_WINDOWS_PANEL_ORIGIN,
     log: join(state, "service.log"),
+    updates: isCompiled,
   });
 
   const steps: InstallStep[] = [

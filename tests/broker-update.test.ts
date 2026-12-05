@@ -7,6 +7,7 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 import {
   type InstallFacts,
   type Installer,
+  type UpdateRoutesOptions,
   blockedReason,
   checkSignature,
   isPackageManagerPath,
@@ -124,6 +125,7 @@ function harness(
     current?: string;
     install?: Installer;
     ttlMs?: number;
+    serviceUpdate?: UpdateRoutesOptions["serviceUpdate"];
   } = {},
 ): Harness {
   const files = options.files ?? publish("0.3.0", trusted);
@@ -163,6 +165,7 @@ function harness(
     facts: options.facts ?? windows,
     install,
     events: port,
+    ...(options.serviceUpdate ? { serviceUpdate: options.serviceUpdate } : {}),
   });
   return {
     routes,
@@ -177,6 +180,42 @@ function harness(
 
 const STATUS = "/v1/owner/update/status";
 const APPLY = "/v1/owner/update/apply";
+
+test("the hardened Windows service restarts only after the owner approves and staging succeeds", async () => {
+  const stage = {
+    root: "C:\\broker\\updates",
+    install: async () => ({ updated: true, next: "Restarting the broker." }),
+  };
+  let installs = 0;
+  let restarts = 0;
+  const h = harness({
+    facts: { ...windows, hardenedWindows: true, serviceUpdates: true },
+    serviceUpdate: {
+      stage,
+      restart: () => {
+        restarts += 1;
+      },
+    },
+    install: async (_, options) => {
+      expect(options.stageService).toBe(stage);
+      if (++installs === 1) throw new Error("Cannot stage");
+      return { updated: true, next: "Restarting the broker." };
+    },
+  });
+  expect(blockedReason({ ...windows, hardenedWindows: true })).toContain(
+    "one administrator install",
+  );
+  await expect(h.owner(APPLY, { version: "0.3.0" })).rejects.toThrow(
+    "owner password",
+  );
+  expect([installs, restarts]).toEqual([0, 0]);
+  const exact = { version: "0.3.0", password: "owner-pw" };
+  await expect(h.owner(APPLY, exact)).rejects.toThrow("Cannot stage");
+  expect([installs, restarts]).toEqual([1, 0]);
+  expect(await h.owner(APPLY, exact)).toMatchObject({ state: "staged" });
+  await expect(h.owner(APPLY, exact)).rejects.toThrow("already being applied");
+  expect([installs, restarts]).toEqual([2, 1]);
+});
 
 describe("update status", () => {
   test("reports a verified signature and that the panel can apply it", async () => {

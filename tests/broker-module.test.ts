@@ -19,8 +19,9 @@ import { modulesExecutor } from "../src/broker/module-exec";
 import { planProxmoxRequest } from "../src/broker/proxmox-submit";
 import { BrokerStore } from "../src/broker/store";
 import type { ExecutorPort } from "../src/broker/types";
+import { ClientRegistry } from "../src/control/clients";
 import { loadOrCreateDeviceKey } from "../src/control/device-key";
-import type { ClientIdentity, ClientRecord } from "../src/control/types";
+import type { ClientIdentity } from "../src/control/types";
 import { parseInventory } from "../src/inventory";
 import { runTool } from "../src/mcp/tools";
 import { certificateDigest } from "../src/modules/unifi/client";
@@ -239,22 +240,36 @@ describe("UniFi through the broker", () => {
     expect(fake.calls).toEqual([]);
   });
 
-  test("an enabled module is offered to assistants like a machine", async () => {
-    const registry = {
-      load: async () => ({}) as Record<string, ClientRecord>,
-      save: async () => undefined,
-    };
-    const admin = new ClientAdmin(
-      registry as never,
-      inventoryPort(inventoryPath),
-      dir,
-    );
+  test("editing assistant access uses the same enabled targets as the panel", async () => {
+    const registry = new ClientRegistry(join(dir, "clients.json"));
+    const admin = new ClientAdmin(registry, inventoryPort(inventoryPath), dir);
+    const { token } = await admin.create({ ...agent, hosts: ["nas"] });
     expect((await admin.accessOptions()).hosts).toEqual(["nas", "unifi"]);
+
+    await admin.updateAccess(agent.id, { hosts: ["nas", "unifi"] });
+    expect(await registry.authenticate(token)).toMatchObject({
+      hosts: ["nas", "unifi"],
+      scopes: agent.scopes,
+    });
+    await expect(
+      admin.updateAccess(agent.id, { hosts: ["nas", "missing"] }),
+    ).rejects.toThrow("Unknown inventory host(s): missing");
+    expect(await registry.authenticate(token)).toMatchObject({
+      hosts: ["nas", "unifi"],
+    });
+
     await writeFile(
       inventoryPath,
       unifiInventory(false, join(dir, "unifi-cert.pem")),
     );
     expect((await admin.accessOptions()).hosts).toEqual(["nas"]);
+    await admin.updateAccess(agent.id, { hosts: ["nas"] });
+    await expect(
+      admin.updateAccess(agent.id, { hosts: ["nas", "unifi"] }),
+    ).rejects.toThrow("Unknown inventory host(s): unifi");
+    expect(await registry.authenticate(token)).toMatchObject({
+      hosts: ["nas"],
+    });
   });
 });
 

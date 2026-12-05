@@ -102,7 +102,8 @@ export class ClientAdmin {
       if (!record || record.revokedAt !== undefined)
         throw new HomectlError(2, "Unknown or revoked client");
       if (hosts !== undefined) {
-        this.checkHosts(hosts, await this.inventory.hosts());
+        const { hosts: knownTargets } = await this.accessOptions();
+        this.checkHosts(hosts, knownTargets);
         record.hosts = hosts;
       }
       if (scopes !== undefined) {

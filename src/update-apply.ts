@@ -54,6 +54,11 @@ export type UpdateApplyOptions = {
   current?: string;
   // Signers to trust; defaults to the keys embedded in this build.
   trust?: TrustPolicy;
+  // Hardened Windows uses slots under broker custody, not user launchers.
+  stageService?: {
+    root: string;
+    install: (version: string, executable: string) => Promise<UpdateApplied>;
+  };
   // Test seam: runs after each stage. Throwing here simulates an interrupted apply.
   onStage?: (
     stage: "staged" | "installed" | "repointed",
@@ -123,7 +128,9 @@ export async function installRelease(
   const bytes = await download(`${base}/${archive}`, fetcher);
   checkArchive(artifact, bytes);
 
-  const staging = await mkdtemp(join(tmpdir(), "homectl-update-"));
+  const staging = await mkdtemp(
+    join(options.stageService?.root ?? tmpdir(), "homectl-update-"),
+  );
   try {
     const zip = join(staging, archive);
     await writeFile(zip, bytes);
@@ -143,6 +150,8 @@ export async function installRelease(
         "The new homectl does not start. Nothing was changed.",
       );
     await options.onStage?.("staged");
+    if (options.stageService)
+      return await options.stageService.install(version, exe);
 
     // The running release lives in <root>\<version>\<folder>; the new one goes beside it.
     const currentFolder = dirname(execPath);

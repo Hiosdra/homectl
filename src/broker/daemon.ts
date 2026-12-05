@@ -56,7 +56,11 @@ import type {
   InventoryPort,
   PolicyPort,
 } from "./types";
-import { UpdateRoutes } from "./update-routes";
+import {
+  installFacts,
+  UpdateRoutes,
+  type UpdateRoutesOptions,
+} from "./update-routes";
 import { modulesExecutor } from "./module-exec";
 import { ModuleRoutes } from "./module-routes";
 import type { KeyAgentPort } from "./vault-service";
@@ -83,6 +87,7 @@ export interface DaemonConfig {
   machineRunner?: Runner;
   // Tests: injectable clock for idle and absolute vault lock timing.
   now?: () => number;
+  windowsServiceUpdate?: UpdateRoutesOptions["serviceUpdate"];
 }
 
 export function inventoryPort(inventoryPath: string): InventoryPort {
@@ -366,7 +371,18 @@ export async function startDaemon(config: DaemonConfig) {
       secrets,
       policyRoutes,
       settingsRoutes,
-      new UpdateRoutes({ events }),
+      new UpdateRoutes({
+        events,
+        facts: {
+          ...installFacts(),
+          hardenedWindows:
+            config.mode === "hardened" && process.platform === "win32",
+          serviceUpdates: config.windowsServiceUpdate !== undefined,
+        },
+        ...(config.windowsServiceUpdate
+          ? { serviceUpdate: config.windowsServiceUpdate }
+          : {}),
+      }),
       new AutoModeRoutes({
         store: authz,
         settingsPath: reviewerSettingsPath,

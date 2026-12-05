@@ -53,7 +53,9 @@ bun src/cli/main.ts setup
 
 Setup then links the skills from `skills/` instead of copying them, so edits take effect at once. Keep the checkout at a stable path. Update it with `home-ctl update`, which fast-forwards the current branch from its upstream and reinstalls dependencies. A compiled release refuses `home-ctl update`; install the newer release instead.
 
-The owner panel can update a Windows x64 release build of the broker. It shows the offered version and whether its release signature verifies; applying asks for the owner password, installs only that exact version after its signature checks, and stages it beside the running one, so it takes effect on the next start. It cannot update a source checkout (use `home-ctl update`), a container (redeploy the image), an install owned by a package manager such as Scoop, WinGet, Chocolatey or Homebrew (use that manager), or other platforms (install the release from the release page). The update status carries the reason.
+The owner panel can update a Windows x64 release build. Applying asks for the owner password and verifies the signature and archive for the exact offered version. For a hardened Windows service, one administrator installation enables the service host to activate updates without further UAC prompts. It stages the verified executable under broker custody and restarts the broker process under the existing service account. If the new process fails to start and report readiness, the service host starts the previous executable. A manual administrator installation can replace the bootstrap executable.
+
+Other Windows x64 release installs stage the new version beside the running one for the next start. Source checkouts use `home-ctl update`. Containers and package-managed installs update through their existing installation method. The panel shows when this update path is unavailable.
 
 ### What `setup` does
 
