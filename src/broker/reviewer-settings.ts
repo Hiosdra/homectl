@@ -9,6 +9,7 @@ import { httpReviewer, type Reviewer } from "../authz";
 import { atomicReplace } from "../platform";
 import { HomectlError } from "../types";
 import {
+  credentialEndpoint,
   type AiProvider,
   isAiProvider,
   providerProtocol,
@@ -153,10 +154,13 @@ export function keyEndpointOf(settings: ReviewerSettings): string | undefined {
 export function environmentReviewerKey(
   env: Record<string, string | undefined>,
   settings: ReviewerSettings,
+  endpoint = settings.endpoint,
 ): string | undefined {
   const key = env[REVIEWER_API_KEY_ENV];
-  return settings.endpoint !== undefined &&
-    settings.endpoint === keyEndpointOf(settings) &&
+  const bound = keyEndpointOf(settings);
+  return endpoint !== undefined &&
+    bound !== undefined &&
+    credentialEndpoint(endpoint) === credentialEndpoint(bound) &&
     key &&
     key.length > 0
     ? key

@@ -22,7 +22,7 @@ type Viewport = (typeof VIEWPORTS)[number];
 async function openWorkspace(page: Page, harness: Harness) {
   await signIn(page, harness);
   await expect(
-    page.getByRole("button", { name: "Devices & backup 5" }),
+    page.getByRole("button", { name: /^(Devices & backup|Devices) 5$/ }),
   ).toBeVisible({ timeout: 10_000 });
   await page
     .getByRole("button", { name: "Review in Devices & backup" })

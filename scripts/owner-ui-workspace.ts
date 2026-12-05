@@ -34,7 +34,7 @@ export async function runWorkspaceScenario(
 
     // The workspace is offered because the server answers its routes.
     await expect(
-      page.getByRole("button", { name: "Devices & backup 5" }),
+      page.getByRole("button", { name: /^(Devices & backup|Devices) 5$/ }),
     ).toBeVisible({ timeout: 10_000 });
     await page
       .getByRole("button", { name: "Review in Devices & backup" })

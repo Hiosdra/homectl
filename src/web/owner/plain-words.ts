@@ -33,7 +33,7 @@ export function riskLine(stripe: string, needsDetails: boolean): string {
       : stripe === "small"
         ? "A small change you can undo."
         : stripe === "big"
-          ? "This is a big change."
+          ? "homectl treats this request as elevated risk."
           : "This can be hard to undo.";
   return needsDetails ? `${base} Review the details before approving.` : base;
 }
@@ -50,11 +50,10 @@ export function whyWaits(input: {
     return "The AI helper that checks requests has not decided yet.";
   if (input.humanOnly)
     return "This kind of change can only be decided by you, once.";
-  if (input.stepUp) return "Changes like this always need your owner password.";
+  if (input.stepUp) return "This request needs verified owner approval.";
   if (input.stripe === "destructive")
     return "It could delete or change things that are hard to get back.";
-  if (input.stripe === "big")
-    return "It is a big change, and no saved rule covers it.";
+  if (input.stripe === "big") return "This request requires owner review.";
   return "No saved rule covers it, so it waits for you.";
 }
 
@@ -67,6 +66,12 @@ export function sentenceCase(text: string): string {
 // other command reads "run a command", and the exact argv sits beside it.
 export function plainAction(argv: readonly string[]): string {
   const [program, ...rest] = argv;
+  if (
+    program === "stat" ||
+    program === "/usr/bin/stat" ||
+    program === "/bin/stat"
+  )
+    return "inspect file metadata";
   if (program === "systemctl") {
     const [verb, unit] = rest;
     const word = verb ? SERVICE_VERBS[verb] : undefined;

@@ -128,7 +128,7 @@ describe("risk words", () => {
     expect(riskView("R0").label).toBe("Looks around");
     expect(riskView("R1").label).toBe("Looks around");
     expect(riskView("R2").label).toBe("Small change");
-    expect(riskView("R3").label).toBe("Big change");
+    expect(riskView("R3").label).toBe("Elevated risk");
     expect(riskView("R4").label).toBe("Destructive");
     expect(riskView(undefined).label).toBe("Needs a look");
     for (const level of ["R0", "R2", "R3", "R4"]) {

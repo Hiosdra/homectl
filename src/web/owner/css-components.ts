@@ -14,7 +14,8 @@ p:last-child { margin-bottom: 0; }
 .page-head { margin: 2px 0 24px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .page-head h2 { font-size: 28px; font-weight: 750; letter-spacing: -.03em; margin-bottom: 6px; }
 .page-head p { color: var(--ink-2); margin: 0; max-width: 64ch; font-size: 14.5px; }
-.summary-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.inbox-head { padding-bottom: 0; border-bottom: 0; }
+.inbox-head h2 { margin-bottom: 0; }
 .muted { color: var(--ink-2); }
 .small { font-size: 13px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -119,6 +120,30 @@ button.primary:disabled { background: var(--surface-2); border-color: var(--line
 .assistant-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 650; color: var(--ink-2); }
 .assistant-tag .icon { width: 18px; height: 18px; color: var(--accent); }
 
+/* Approval rows in Needs you. The risk badge is the only coloured status. */
+.item.request-card.approval-card { gap: 14px; padding: clamp(14px, 3vw, 22px); border-left: 1px solid var(--line); }
+.approval-card .request-head { align-items: flex-start; gap: 8px 16px; }
+.approval-card-heading { min-width: 0; }
+.approval-card-heading h4 { font-size: 19px; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.approval-card-origin { column-gap: 8px; margin-top: 6px; }
+.approval-card-host { font-size: 13.5px; overflow-wrap: anywhere; }
+.approval-card .command-block { margin: 0; padding: 10px 12px; box-shadow: none; }
+.approval-card .cmd-line { gap: 2px 6px; }
+:is(.approval-card, .approval-review) .cmd-line::before { content: none; }
+:is(.approval-card, .approval-review) .cmd-tok { padding-inline: 0; color: var(--ink); }
+:is(.approval-card, .approval-review) .cmd-bin { color: var(--accent); }
+:is(.approval-card, .approval-review) :is(.cmd-flag, .cmd-key) { color: var(--ink-2); }
+:is(.approval-card, .approval-review) .cmd-url { color: var(--accent); }
+.approval-context dl { gap: 4px 12px; }
+.approval-context dt { font-size: 13px; font-weight: 600; }
+.approval-context dd, .approval-context p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.approval-context .approval-context-label { margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.approval-context-label span { color: var(--ink-2); font-weight: 400; }
+.approval-review .approval-context { margin: 14px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.approval-card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.approval-card-footer .request-actions { margin-top: 0; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font-family: var(--mono); font-size: 13px; padding: 4px 10px; border-radius: var(--r-pill); background: var(--surface-2);
   border: 1px solid var(--line); word-break: break-all; }
@@ -220,18 +245,17 @@ legend { font-weight: 650; padding: 0 6px; }
 .empty p { color: var(--ink-2); max-width: 46ch; margin: 0 auto; }
 .empty .row { justify-content: center; margin-top: 16px; }
 
-.dialog-backdrop { position: fixed; inset: 0; background: rgb(8 12 20 / .55); display: flex;
-  align-items: flex-end; justify-content: center; z-index: 50; }
-.dialog-backdrop > div { background: var(--surface); border: 1px solid var(--line); border-radius: 18px 18px 0 0;
-  padding: 10px 20px calc(20px + env(safe-area-inset-bottom)); width: 100%; max-width: 580px; max-height: 90vh;
-  overflow: auto; box-shadow: 0 -10px 40px rgb(0 0 0 / .25); }
-.dialog-backdrop > div::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 4px;
+.owner-dialog { position: fixed; inset: auto 0 0; margin: 0 auto; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px 18px 0 0;
+  padding: 10px 20px calc(20px + env(safe-area-inset-bottom)); width: 100%; max-width: 580px; max-height: 90dvh;
+  overflow: auto; overscroll-behavior: contain; box-shadow: 0 -10px 40px rgb(0 0 0 / .25); }
+.owner-dialog::backdrop { background: rgb(8 12 20 / .62); }
+.owner-dialog::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 4px;
   background: var(--line-strong); margin: 0 auto 14px; }
-.dialog-backdrop h2 { font-size: 20px; margin-bottom: 10px; }
+.owner-dialog h2 { font-size: 22px; margin-bottom: 10px; }
 @media (min-width: 720px) {
-  .dialog-backdrop { align-items: center; }
-  .dialog-backdrop > div { border-radius: var(--r-lg); padding: 24px; }
-  .dialog-backdrop > div::before { display: none; }
+  .owner-dialog { inset: 0; margin: auto; height: fit-content; border-radius: var(--r-lg); padding: 24px; }
+  .owner-dialog::before { display: none; }
 }
 
 .toast { position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 8px);

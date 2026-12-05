@@ -9,6 +9,7 @@ import { OwnerApiError, ownerCall } from "./api";
 export const AI_PROVIDER_IDS = [
   "anthropic",
   "openai",
+  "openai-decisions",
   "openrouter",
   "typesafe",
   "perplexity",

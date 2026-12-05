@@ -11,8 +11,8 @@ import {
   type DecideResult,
   type PendingOperation,
   ownerCall,
-  untrustedText,
 } from "./api";
+import { ApprovalContext } from "./approval-context";
 import { CopyButton } from "./copy";
 import { Icon } from "./icons";
 import { useAssistantNames } from "./assistant-names";
@@ -31,7 +31,6 @@ import {
   MachineChip,
   MachineText,
   Notice,
-  Untrusted,
 } from "./ui";
 import {
   displayName,
@@ -176,7 +175,7 @@ export function ApprovalScreen({
     ? setupTitle(operation)
     : proxmox
       ? proxmoxTitle(operation)
-      : `${sentenceCase(plainAction(operation.argv))} on ${operation.host}?`;
+      : `${sentenceCase(plainAction(operation.argv))} on ${operation.host}`;
   const meta = [
     asked !== undefined ? `Asked ${relativeTime(asked)}` : undefined,
     expires !== undefined ? waitingUntil(expires) : undefined,
@@ -194,7 +193,7 @@ export function ApprovalScreen({
           </button>
         </div>
       ) : null}
-      <section data-risk={risk.stripe}>
+      <section data-risk={risk.stripe} className="approval-review">
         <div className="row between">
           <Badge tone={risk.tone} icon={risk.icon}>
             {risk.label}
@@ -238,10 +237,13 @@ export function ApprovalScreen({
             </div>
           </>
         )}
-        <p className="small">
-          {riskLine(risk.stripe, false)}
-          {operation.sudo ? " It runs with admin rights (sudo)." : ""}
-        </p>
+        <ApprovalContext narrative={operation.narrative} />
+        {risk.stripe !== "big" || operation.sudo ? (
+          <p className="small">
+            {risk.stripe !== "big" ? riskLine(risk.stripe, false) : null}
+            {operation.sudo ? " Runs with admin rights (sudo)." : null}
+          </p>
+        ) : null}
         <p className="small">
           <strong>Why it waits.</strong>{" "}
           {whyWaits({
@@ -290,17 +292,6 @@ export function ApprovalScreen({
             </dd>
           </dl>
         </details>
-      </section>
-
-      <section className="stack">
-        <h3>What the assistant says</h3>
-        <Untrusted
-          label="Written by the assistant"
-          text={untrustedText(operation.narrative)}
-        />
-        {!operation.narrative ? (
-          <p className="small muted">The assistant gave no explanation.</p>
-        ) : null}
       </section>
 
       <section className="decision stack" aria-labelledby="decision-title">

@@ -41,6 +41,27 @@ export function decisionBody(
   });
 }
 
+export function openAiDecisionBody(
+  model: string,
+  payload: Record<string, unknown>,
+): string {
+  return JSON.stringify({
+    model,
+    input: [{ role: "user", content: [{ type: "input_json", data: payload }] }],
+    questions: [
+      {
+        type: "choice",
+        name: DECISION_QUESTION,
+        instructions: DECISION_INSTRUCTIONS,
+        choices: Object.entries(CRITERIA).map(([value, description]) => ({
+          value,
+          description,
+        })),
+      },
+    ],
+  });
+}
+
 function probability(value: unknown): number | undefined {
   return typeof value === "number" && value >= 0 && value <= 1
     ? value
@@ -55,10 +76,46 @@ export function decisionVerdict(
   if (!isRecord(body) || !isRecord(body.answers)) return undefined;
   const answer = body.answers[DECISION_QUESTION];
   if (!isRecord(answer) || !isRecord(answer.probabilities)) return undefined;
-  const choice = answer.choice;
+  const choice = verdictOption(answer.choice);
+  if (choice === undefined) return undefined;
+  return decisionOutcome(choice, answer.probabilities[choice]);
+}
+
+export function openAiDecisionVerdict(body: unknown) {
+  if (
+    !isRecord(body) ||
+    !Array.isArray(body.answers) ||
+    body.answers.length !== 1
+  )
+    return undefined;
+  const answer: unknown = body.answers[0];
+  if (
+    !isRecord(answer) ||
+    answer.name !== DECISION_QUESTION ||
+    answer.type !== "choice"
+  )
+    return undefined;
+  const choice = verdictOption(answer.choice);
+  if (choice === undefined || !Array.isArray(answer.probabilities))
+    return undefined;
+  const matching = answer.probabilities.filter(
+    (item: unknown) => isRecord(item) && item.value === choice,
+  );
+  if (matching.length !== 1) return undefined;
+  return decisionOutcome(choice, matching[0]?.probability);
+}
+
+function verdictOption(choice: unknown): Option | undefined {
   if (choice !== "allow" && choice !== "deny" && choice !== "ask")
     return undefined;
-  const p = probability(answer.probabilities[choice]);
+  return choice;
+}
+
+function decisionOutcome(
+  choice: Option,
+  rawProbability: unknown,
+): { verdict: Option; reason: string } | undefined {
+  const p = probability(rawProbability);
   if (p === undefined) return undefined;
   const shown = p.toFixed(2);
   if (choice === "allow" && p < ALLOW_MIN_PROBABILITY)

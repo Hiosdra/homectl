@@ -119,9 +119,7 @@ export async function runRememberScenario(
 
     // The saved rule is the exact request, in plain words: this command, this
     // assistant's machine, up to small changes. Its stored facts sit under Why?.
-    await page
-      .getByRole("button", { name: "Permissions", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(Permissions|Access)$/ }).click();
     const rule = page
       .locator("li.rule-row")
       .filter({ hasText: `the exact command "systemctl restart ${label}"` });

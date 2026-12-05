@@ -16,6 +16,7 @@ import {
 export const AI_PROVIDERS = [
   "anthropic",
   "openai",
+  "openai-decisions",
   "openrouter",
   "typesafe",
   "perplexity",
@@ -23,6 +24,15 @@ export const AI_PROVIDERS = [
   "custom",
 ] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
+
+const OPENAI_CHAT = "https://api.openai.com/v1/chat/completions";
+const OPENAI_DECISIONS = "https://api.openai.com/v1/decisions";
+
+// Only the two exact OpenAI URLs share a credential. Custom addresses keep
+// their existing endpoint binding.
+export function credentialEndpoint(endpoint: string): string {
+  return endpoint === OPENAI_DECISIONS ? OPENAI_CHAT : endpoint;
+}
 
 export interface ProviderSpec {
   id: AiProvider;
@@ -95,9 +105,25 @@ export function providerSpec(
       return {
         id: provider,
         protocol: "openai-chat",
-        chatUrl: "https://api.openai.com/v1/chat/completions",
+        chatUrl: OPENAI_CHAT,
         modelsUrl: "https://api.openai.com/v1/models",
         keyRequired: true,
+      };
+    case "openai-decisions":
+      return {
+        id: provider,
+        protocol: "openai-decisions",
+        chatUrl: OPENAI_DECISIONS,
+        modelsUrl: OPENAI_DECISIONS,
+        keyRequired: true,
+        defaultModel: "gpt-6-luna",
+        fixedModels: [
+          {
+            id: "gpt-6-luna",
+            name: "GPT-6 Luna",
+            description: "OpenAI's decision model.",
+          },
+        ],
       };
     case "openrouter":
       return {
@@ -193,6 +219,7 @@ export function providerSpec(
 // The wire protocol for a provider, without building its full spec.
 export function providerProtocol(provider: AiProvider): ReviewerProtocol {
   if (provider === "anthropic") return "anthropic-messages";
+  if (provider === "openai-decisions") return "openai-decisions";
   if (provider === "typesafe" || provider === "perplexity") return "decisions";
   return "openai-chat";
 }
@@ -200,7 +227,8 @@ export function providerProtocol(provider: AiProvider): ReviewerProtocol {
 // The policy's adapter id: Anthropic, the decision models and the free
 // OpenRouter chain have their own; the others share the OpenAI-compatible one.
 export function policyProviderId(provider: AiProvider): string {
-  if (provider === "openrouter-free") return "openrouter-free";
+  if (provider === "openrouter-free" || provider === "openai-decisions")
+    return provider;
   const protocol = providerProtocol(provider);
   return protocol === "anthropic-messages"
     ? "anthropic"

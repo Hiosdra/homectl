@@ -7,6 +7,9 @@ import type { VaultSession } from "../src/vault";
 
 const CANARY = "fixture-reviewer-key";
 const ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
+const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+const OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions";
+const DECISIONS_ENDPOINT = "https://api.openai.com/v1/decisions";
 
 describe("reviewer vault key", () => {
   test("a vault that was never set up cannot store the key", async () => {
@@ -27,49 +30,64 @@ describe("reviewer vault key", () => {
     );
   });
 
-  test("vault entries are read and written under one name, in the api group", async () => {
+  test("legacy and new destinations coexist, and removing one credential preserves the others", async () => {
     const written: {
       name: string;
       values: Record<string, string>;
       group?: string;
     }[] = [];
-    let entries: { id: string; name: string }[] = [];
-    const secrets: Record<string, Record<string, string>> = {};
+    const entries = new Map<string, Record<string, string>>([
+      [REVIEWER_KEY_ENTRY, { "API key": CANARY }],
+    ]);
     const session = {
       check: () => true,
-      listEntries: () => entries,
-      getSecret: (id: string) => secrets[id] ?? {},
+      listEntries: () =>
+        Array.from(entries.keys(), (name) => ({ id: name, name })),
+      getSecret: (id: string) => entries.get(id) ?? {},
       putSecret: async (
         name: string,
         values: Record<string, string>,
         options: { group?: string },
       ) => {
         written.push({ name, values, group: options.group });
-        entries = [{ id: "e1", name }];
-        secrets.e1 = values;
+        entries.set(name, values);
         return {};
       },
       removeEntry: async (id: string) => {
-        entries = entries.filter((entry) => entry.id !== id);
+        entries.delete(id);
       },
     } as unknown as Pick<
       VaultSession,
       "check" | "listEntries" | "getSecret" | "putSecret" | "removeEntry"
     >;
     const store = vaultReviewerKey(session, true);
-    await store.save(CANARY, ANTHROPIC_ENDPOINT);
-    expect(written[0]?.name).toBe(REVIEWER_KEY_ENTRY);
-    expect(written[0]?.group).toBe("homectl/api");
-    expect(store.read(ANTHROPIC_ENDPOINT)).toBe(CANARY);
+    expect(store.read(OPENROUTER_ENDPOINT, OPENROUTER_ENDPOINT)).toBe(CANARY);
+    expect(store.read(OPENAI_ENDPOINT, OPENROUTER_ENDPOINT)).toBeUndefined();
+    await store.save("openai-fixture", OPENAI_ENDPOINT, OPENROUTER_ENDPOINT);
+    await store.save(
+      "anthropic-fixture",
+      ANTHROPIC_ENDPOINT,
+      OPENROUTER_ENDPOINT,
+    );
+    expect(written.map((item) => item.group)).toEqual([
+      "homectl/api",
+      "homectl/api",
+    ]);
+    expect(written[0]?.name).not.toBe(written[1]?.name);
+    expect(store.read(OPENROUTER_ENDPOINT, OPENROUTER_ENDPOINT)).toBe(CANARY);
+    expect(store.read(DECISIONS_ENDPOINT, OPENROUTER_ENDPOINT)).toBe(
+      "openai-fixture",
+    );
     expect(
-      store.read("https://example.test/v1", "https://example.test/v1"),
+      store.read("https://api.openai.com.example.test/v1/decisions"),
     ).toBeUndefined();
-    secrets.e1 = { "API key": CANARY };
-    expect(store.read(ANTHROPIC_ENDPOINT, ANTHROPIC_ENDPOINT)).toBe(CANARY);
-    expect(
-      store.read("https://example.test/v1", ANTHROPIC_ENDPOINT),
-    ).toBeUndefined();
-    await store.remove();
+    await store.save("replacement", OPENROUTER_ENDPOINT, OPENROUTER_ENDPOINT);
+    expect(store.read(OPENROUTER_ENDPOINT)).toBe("replacement");
+    expect(written[2]?.name).toBe(REVIEWER_KEY_ENTRY);
+    await store.remove(DECISIONS_ENDPOINT, OPENROUTER_ENDPOINT);
+    expect(store.read(OPENAI_ENDPOINT)).toBeUndefined();
+    expect(store.read(OPENROUTER_ENDPOINT)).toBe("replacement");
+    await store.remove(ANTHROPIC_ENDPOINT, OPENROUTER_ENDPOINT);
     expect(store.read(ANTHROPIC_ENDPOINT)).toBeUndefined();
   });
 });

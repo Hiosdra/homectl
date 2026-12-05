@@ -32,7 +32,6 @@ import {
   providerLabel,
   statusSentence,
 } from "./ai-helper-copy";
-import { ForgetKey } from "./ai-helper-forget";
 import { Icon } from "./icons";
 import { Badge, Field, Notice, PasswordStep } from "./ui";
 
@@ -81,10 +80,6 @@ export function AutoModeSection({
   return (
     <section aria-labelledby="ai-helper-heading">
       <h3 id="ai-helper-heading">The AI helper</h3>
-      <p className="small muted">
-        An optional AI that answers routine requests for you, within the level
-        you chose above.
-      </p>
       {load.state === "loading" ? <p className="muted">Checking…</p> : null}
       {load.state === "absent" ? (
         <p className="small muted">
@@ -221,19 +216,11 @@ function AutoModeEditor({
         >
           {reviewer.ready ? "Change AI helper" : "Set up AI helper"}
         </button>
-        {reviewer.keySource === "vault" ? (
-          <ForgetKey
-            onForgotten={(next) => {
-              setView(next);
-              setDraft(draftOf(next));
-            }}
-          />
-        ) : null}
       </div>
       <p className="small">
         {inUse
-          ? `With this level, the AI helper may: ${authorityLabel(reviewer.authority)}.`
-          : "Not used now. With “Ask me first”, only you and your saved rules decide. Choose an AI level above to use it."}
+          ? "Saved rules take priority. Requests outside the AI’s authority still go to you."
+          : "Your approval mode uses saved rules and your decisions."}
       </p>
       {custom ? (
         <p className="small">
@@ -243,13 +230,6 @@ function AutoModeEditor({
           </Badge>
         </p>
       ) : null}
-      <p className="small muted">
-        The AI helper&apos;s answer is not your approval. It decides only within
-        what you allow, and only for requests no saved rule already covers.
-        Requests that need your owner password always wait for you, whatever the
-        helper says.
-      </p>
-
       <form className="stack" onSubmit={submit}>
         {custom ? (
           <>
@@ -301,7 +281,7 @@ function AutoModeEditor({
         ) : null}
 
         <details className="advanced">
-          <summary>Advanced</summary>
+          <summary>Connection details</summary>
           <div className="stack">
             <p className="small muted">
               The address and model name only matter when the AI helper answers.

@@ -2,14 +2,16 @@
 // owner password, like every change to a secret. The key is never shown.
 import { useState } from "react";
 import { describeError } from "./api";
-import { forgetAiKey } from "./ai-helper-api";
+import { forgetAiKey, type ProviderSelection } from "./ai-helper-api";
 import type { AutoModeView } from "./auto-mode-api";
 import { needsOwnerPassword } from "./auto-mode-api";
 import { Notice, PasswordStep } from "./ui";
 
 export function ForgetKey({
+  selection,
   onForgotten,
 }: {
+  selection?: ProviderSelection;
   onForgotten: (view: AutoModeView) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -24,7 +26,7 @@ export function ForgetKey({
     setBusy(true);
     setError(undefined);
     try {
-      onForgotten(await forgetAiKey(secret));
+      onForgotten(await forgetAiKey(secret, selection));
       setOpen(false);
     } catch (failure) {
       setError(
@@ -47,8 +49,8 @@ export function ForgetKey({
   return (
     <div className="stack">
       <Notice tone="warn">
-        The AI helper stops deciding until you add a key again. Requests wait
-        for you in the meantime.
+        This removes the selected provider’s saved key. If the AI helper uses
+        that key, its requests will wait for you.
         <PasswordStep
           value={password}
           onChange={setPassword}

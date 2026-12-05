@@ -30,13 +30,13 @@ export function ModeChooser({
   const pending = target !== undefined && target !== currentId;
   return (
     <form
-      className="stack"
+      className="stack approval-mode"
       onSubmit={(event) => {
         event.preventDefault();
         if (target && pending && password.length > 0) onApply(target);
       }}
     >
-      <fieldset>
+      <fieldset disabled={busy}>
         <legend className="sr-only">How much should homectl decide?</legend>
         <div className="radio-group">
           {PRESETS.map((preset) => (
@@ -58,19 +58,16 @@ export function ModeChooser({
               disabled
               onChange={() => undefined}
               title="Custom"
-              detail="Your setting differs from the three choices. Change it under the AI helper's Advanced settings below."
+              detail="To edit this setting, open Connection details in The AI helper."
             />
           ) : null}
         </div>
       </fieldset>
-      <p className="small muted">
-        Saved now:{" "}
-        <strong>
-          {currentId === undefined ? "Custom" : presetLabel(currentId)}
-        </strong>
-      </p>
       {pending ? (
         <>
+          <p className="small muted">
+            Currently saved <strong>{presetLabel(currentId)}</strong>
+          </p>
           <PasswordStep
             value={password}
             onChange={onPassword}
@@ -82,14 +79,9 @@ export function ModeChooser({
               className="primary"
               disabled={busy || password.length === 0}
             >
-              Save this setting
+              {busy ? "Saving…" : "Save this setting"}
             </button>
           </div>
-          {password.length === 0 && !busy ? (
-            <p className="small muted" role="note">
-              Enter your owner password to save this setting.
-            </p>
-          ) : null}
         </>
       ) : null}
     </form>

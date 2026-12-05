@@ -18,7 +18,7 @@ export function needsYouName(count: number): string {
 // The overview lists an approval as one item: "<argv> on <host>". Each scenario
 // finds its own request by its argv, which carries the scenario's label.
 export function approvalItem(page: Page, argv: string[]) {
-  return page.locator("div.item").filter({ hasText: argv.join(" ") });
+  return page.getByRole("article").filter({ hasText: argv.join(" ") });
 }
 
 // The panel shows an empty inbox until its first load, so a count read straight

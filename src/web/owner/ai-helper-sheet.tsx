@@ -1,31 +1,26 @@
 // "Connect your AI helper": the onboarding the owner sees when they choose an AI
-// setting but no helper is set up yet, or when they change the helper. Four
-// short steps (five for Custom): provider, key, model, then test and connect. Nothing is saved until the last step, and
-// Cancel leaves the previous setting as it was. On a phone it fills the screen.
-import { useId, useState } from "react";
+// setting or change providers. Testing the draft reveals the final confirmation.
+import { useEffect, useId, useRef, useState } from "react";
 import { describeError } from "./api";
 import {
   connectAiHelper,
   listAiModels,
   type ModelList,
   type ProviderForm,
+  readAiKeyStatus,
   testAiHelper,
 } from "./ai-helper-api";
 import {
   AUTO_MODEL_TEXT,
-  CONFIRM_HELP,
   CUSTOM_BASE_EXAMPLE,
   ENVIRONMENT_KEY_NOTE,
   CUSTOM_KEY_HELP,
   KEY_HELP,
   LOCKED_NOTE,
   PROVIDER_CHOICES,
-  PROVIDER_HELP,
   READY_TEXT,
   SHEET_INTRO,
   SHEET_TITLE,
-  statusSentence,
-  TEST_HELP,
 } from "./ai-helper-copy";
 import { ForgetKey } from "./ai-helper-forget";
 import { ModelPicker } from "./ai-helper-models";
@@ -42,6 +37,7 @@ export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5";
 // The model filled in when the owner picks a provider that has a sensible default.
 const DEFAULT_MODELS: Partial<Record<AiProviderId, string>> = {
   anthropic: DEFAULT_ANTHROPIC_MODEL,
+  "openai-decisions": "gpt-6-luna",
   typesafe: "jev-latest",
   perplexity: "pplx-decider-latest",
   "openrouter-free": "auto-free",
@@ -85,54 +81,122 @@ export function AiHelperSheet({
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [keyStatus, setKeyStatus] =
+    useState<Awaited<ReturnType<typeof readAiKeyStatus>>>();
+  const [keyStatusFailed, setKeyStatusFailed] = useState(false);
+  const [keyRefresh, setKeyRefresh] = useState(0);
+  const formRevision = useRef(0);
 
-  const keySource = view.reviewer.keySource;
+  const { provider, baseUrl } = form;
+  const keySource = keyStatus?.source ?? "none";
+  const keyLocked = keyStatus?.locked ?? false;
   const custom = form.provider === "custom";
-  const keyHint =
-    PROVIDER_CHOICES.find((item) => item.id === form.provider)?.keyHint ?? "";
+  const checkingKey =
+    keyStatus === undefined &&
+    !keyStatusFailed &&
+    (!custom || baseUrl.trim() !== "");
+  const providerOption = PROVIDER_CHOICES.find((item) => item.id === provider);
+  const currentProvider = PROVIDER_CHOICES.find(
+    (item) => item.id === view.reviewer.provider,
+  );
+
+  useEffect(() => {
+    if (provider === "custom" && baseUrl.trim() === "") return;
+    let active = true;
+    void readAiKeyStatus({ provider, baseUrl }).then(
+      (status) => {
+        if (active) setKeyStatus(status);
+      },
+      () => {
+        if (active) setKeyStatusFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [provider, baseUrl, keyRefresh]);
 
   // Any change to what is tested means the test must run again.
   const update = (patch: Partial<ProviderForm>) => {
+    formRevision.current++;
     setForm((current) => ({ ...current, ...patch }));
     setTest({ kind: "idle" });
+    setPassword("");
+    setError(undefined);
   };
 
   const chooseProvider = (provider: AiProviderId) => {
+    if (provider === form.provider) return;
     setList(undefined);
     setListError(undefined);
+    setKeyStatus(undefined);
+    setKeyStatusFailed(false);
+    setReplacing(false);
     update({
       provider,
+      apiKey: "",
       model:
-        provider === form.provider && form.model.length > 0
-          ? form.model
+        provider === view.reviewer.provider && view.reviewer.model
+          ? view.reviewer.model
           : (DEFAULT_MODELS[provider] ?? ""),
     });
   };
 
   const refresh = async () => {
+    const revision = formRevision.current;
     setListLoading(true);
     setListError(undefined);
     try {
-      setList(await listAiModels(form));
+      const models = await listAiModels(form);
+      if (formRevision.current === revision) setList(models);
     } catch (failure) {
-      setList(undefined);
-      setListError(describeError(failure));
+      if (formRevision.current === revision) {
+        setList(undefined);
+        setListError(describeError(failure));
+      }
     } finally {
       setListLoading(false);
     }
   };
 
   const runTest = async () => {
+    if (custom && baseUrl.trim() === "") {
+      setTest({ kind: "failed", message: "Enter the server address first." });
+      return;
+    }
+    if (replacing && form.apiKey.trim() === "") {
+      setTest({
+        kind: "failed",
+        message: "Paste a replacement key or use the saved key.",
+      });
+      return;
+    }
+    if (
+      !custom &&
+      keySource === "none" &&
+      !keyStatusFailed &&
+      form.apiKey.trim() === ""
+    ) {
+      setTest({
+        kind: "failed",
+        message: keyLocked
+          ? LOCKED_NOTE
+          : "Paste the provider’s API key first.",
+      });
+      return;
+    }
     if (form.model.length === 0) {
       setTest({ kind: "failed", message: "Choose a model first." });
       return;
     }
     setTest({ kind: "testing" });
+    const revision = formRevision.current;
     try {
       await testAiHelper(form);
-      setTest({ kind: "ready" });
+      if (formRevision.current === revision) setTest({ kind: "ready" });
     } catch (failure) {
-      setTest({ kind: "failed", message: describeError(failure) });
+      if (formRevision.current === revision)
+        setTest({ kind: "failed", message: describeError(failure) });
     }
   };
 
@@ -167,60 +231,99 @@ export function AiHelperSheet({
     !busy;
 
   const automatic = form.provider === "openrouter-free";
-  const step = { model: custom ? 4 : 3, finish: custom ? 5 : 4 };
-
+  const openAiDecisions = form.provider === "openai-decisions";
   return (
-    <Dialog title={SHEET_TITLE} onClose={onCancel} className="ai-helper-sheet">
-      <div className="stack">
+    <Dialog
+      title={SHEET_TITLE}
+      onClose={() => {
+        if (!busy) onCancel();
+      }}
+      className="ai-helper-sheet"
+    >
+      <div className="ai-helper-body">
         <p className="small muted">{SHEET_INTRO}</p>
-        <p className="sheet-now small">
-          <Badge tone={view.reviewer.ready ? "good" : "neutral"}>
-            {view.reviewer.ready ? "Now" : "Not set up"}
-          </Badge>{" "}
-          <span>{statusSentence(view.reviewer)}</span>
-        </p>
-        {preset !== undefined ? (
-          <p className="small">
-            Setting to save: <strong>{presetLabel(preset)}</strong>. Nothing
-            changes until you connect.
+        {currentProvider ? (
+          <p className="sheet-now small">
+            <Badge tone={view.reviewer.ready ? "good" : "neutral"}>
+              {view.reviewer.ready ? "Connected" : "Configured"}
+            </Badge>
+            <span>
+              {currentProvider.label}
+              {view.reviewer.model ? ` · ${view.reviewer.model}` : ""}
+            </span>
           </p>
         ) : null}
-        {view.reviewer.keyLocked ? (
-          <Notice tone="warn">{LOCKED_NOTE}</Notice>
+        {preset !== undefined ? (
+          <p className="small">
+            Approval mode <strong>{presetLabel(preset)}</strong>
+          </p>
         ) : null}
+        {keyLocked ? <Notice tone="warn">{LOCKED_NOTE}</Notice> : null}
 
-        <section aria-labelledby="ai-provider-title">
-          <h3 id="ai-provider-title">1. Provider</h3>
-          <p className="small muted">{PROVIDER_HELP}</p>
-          <div
-            className="provider-list"
-            role="radiogroup"
-            aria-label="Provider"
+        <Field id={`${baseId}-provider`} label="Provider">
+          <select
+            id={`${baseId}-provider`}
+            value={provider}
+            aria-describedby={`${baseId}-provider-description`}
+            disabled={busy}
+            onChange={(event) => {
+              const next = PROVIDER_CHOICES.find(
+                (item) => item.id === event.target.value,
+              );
+              if (next) chooseProvider(next.id);
+            }}
           >
             {PROVIDER_CHOICES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={form.provider === item.id}
-                aria-label={item.label}
-                aria-describedby={`${baseId}-${item.id}`}
-                className={
-                  form.provider === item.id ? "provider-row on" : "provider-row"
-                }
-                onClick={() => chooseProvider(item.id)}
-              >
-                <span className="provider-name">{item.label}</span>
-                <span id={`${baseId}-${item.id}`} className="provider-blurb">
-                  {item.blurb}
-                </span>
-              </button>
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
             ))}
+          </select>
+          <p
+            id={`${baseId}-provider-description`}
+            className="small muted field-help"
+          >
+            {providerOption?.blurb}
+          </p>
+        </Field>
+
+        {custom ? (
+          <div>
+            <Field
+              id="ai-base"
+              label="Base URL"
+              hint={`for example ${CUSTOM_BASE_EXAMPLE}`}
+            >
+              <input
+                id="ai-base"
+                type="url"
+                autoComplete="off"
+                placeholder={CUSTOM_BASE_EXAMPLE}
+                value={form.baseUrl}
+                onChange={(event) => {
+                  setKeyStatus(undefined);
+                  setKeyStatusFailed(false);
+                  setReplacing(false);
+                  setList(undefined);
+                  setListError(undefined);
+                  update({
+                    baseUrl: event.target.value,
+                    apiKey: "",
+                    model: "",
+                  });
+                }}
+              />
+            </Field>
           </div>
-        </section>
+        ) : null}
 
         <section aria-labelledby="ai-key-title">
-          <h3 id="ai-key-title">2. API key</h3>
+          <h3 id="ai-key-title">API key</h3>
+          {checkingKey ? (
+            <p className="small muted" role="status">
+              Checking for a saved key…
+            </p>
+          ) : null}
           {keySource === "environment" ? (
             <Notice tone="good">{ENVIRONMENT_KEY_NOTE}</Notice>
           ) : null}
@@ -235,21 +338,31 @@ export function AiHelperSheet({
                 Replace key…
               </button>
               <ForgetKey
+                key={`${provider}:${baseUrl}`}
+                selection={{ provider, baseUrl }}
                 onForgotten={(next) => {
                   setView(next);
+                  setKeyStatus(undefined);
+                  setKeyStatusFailed(false);
+                  setKeyRefresh((current) => current + 1);
                   setReplacing(false);
-                  setTest({ kind: "idle" });
+                  update({ apiKey: "" });
                 }}
               />
             </div>
           ) : null}
-          {keySource !== "environment" &&
+          {!checkingKey &&
+          keySource !== "environment" &&
           (keySource !== "vault" || replacing) ? (
             <>
               <p className="small muted">
                 {custom ? CUSTOM_KEY_HELP : KEY_HELP}
               </p>
-              <Field id="ai-key" label="API key" hint={keyHint}>
+              <Field
+                id="ai-key"
+                label="Paste API key"
+                hint={providerOption?.keyHint}
+              >
                 <input
                   id="ai-key"
                   type="password"
@@ -259,34 +372,28 @@ export function AiHelperSheet({
                   onChange={(event) => update({ apiKey: event.target.value })}
                 />
               </Field>
+              {replacing ? (
+                <button
+                  type="button"
+                  className="quiet"
+                  onClick={() => {
+                    setReplacing(false);
+                    update({ apiKey: "" });
+                  }}
+                >
+                  Use saved key
+                </button>
+              ) : null}
             </>
           ) : null}
         </section>
 
-        {custom ? (
-          <section aria-labelledby="ai-base-title">
-            <h3 id="ai-base-title">3. Address</h3>
-            <Field
-              id="ai-base"
-              label="Base URL"
-              hint={`for example ${CUSTOM_BASE_EXAMPLE}`}
-            >
-              <input
-                id="ai-base"
-                type="url"
-                autoComplete="off"
-                placeholder={CUSTOM_BASE_EXAMPLE}
-                value={form.baseUrl}
-                onChange={(event) => update({ baseUrl: event.target.value })}
-              />
-            </Field>
-          </section>
-        ) : null}
-
         <section aria-labelledby="ai-model-title">
-          <h3 id="ai-model-title">{step.model}. Model</h3>
+          <h3 id="ai-model-title">Model</h3>
           {automatic ? (
             <p className="small">{AUTO_MODEL_TEXT}</p>
+          ) : openAiDecisions ? (
+            <p className="small">GPT-6 Luna</p>
           ) : (
             <ModelPicker
               list={list}
@@ -299,50 +406,52 @@ export function AiHelperSheet({
           )}
         </section>
 
-        <section aria-labelledby="ai-finish-title">
-          <h3 id="ai-finish-title">{step.finish}. Test and connect</h3>
-          <p className="small muted">{TEST_HELP}</p>
-          <div className="row">
-            <button
-              type="button"
-              className={test.kind === "ready" ? undefined : "primary"}
-              onClick={() => void runTest()}
-              disabled={test.kind === "testing"}
-            >
-              {test.kind === "testing" ? "Testing…" : "Test the connection"}
-            </button>
-          </div>
+        <form
+          className="helper-confirm"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (test.kind === "ready") void connect();
+            else if (test.kind !== "testing") void runTest();
+          }}
+        >
           {test.kind === "ready" ? (
-            <Notice tone="good">{READY_TEXT}</Notice>
+            <div className="stack">
+              <Notice tone="good">{READY_TEXT}</Notice>
+              <PasswordStep
+                value={password}
+                onChange={setPassword}
+                hint="confirm and save"
+              />
+            </div>
           ) : null}
           {test.kind === "failed" ? (
             <Notice tone="bad">{test.message}</Notice>
           ) : null}
-          <p className="small muted">{CONFIRM_HELP}</p>
-          <form
-            className="stack"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void connect();
-            }}
-          >
-            <PasswordStep value={password} onChange={setPassword} />
-            {error ? <Notice tone="bad">{error}</Notice> : null}
-            <div className="row sheet-actions">
-              <button type="button" onClick={onCancel} disabled={busy}>
-                Cancel
-              </button>
+          {error ? <Notice tone="bad">{error}</Notice> : null}
+          <div className="row sheet-actions">
+            <button type="button" onClick={onCancel} disabled={busy}>
+              Cancel
+            </button>
+            {test.kind === "ready" ? (
               <button type="submit" className="primary" disabled={!canConnect}>
-                Connect
+                {busy ? "Connecting…" : "Connect"}
               </button>
-            </div>
-            {test.kind !== "ready" ? (
-              <p className="small muted" role="note">
-                Run the test first. Then you can connect.
-              </p>
-            ) : null}
-          </form>
-        </section>
+            ) : (
+              <button
+                type="submit"
+                className="primary"
+                disabled={test.kind === "testing" || checkingKey}
+              >
+                {test.kind === "testing" ? "Testing…" : "Test the connection"}
+              </button>
+            )}
+          </div>
+          {test.kind !== "ready" ? (
+            <p className="small muted">
+              Test the provider and model before saving.
+            </p>
+          ) : null}
+        </form>
       </div>
     </Dialog>
   );

@@ -53,7 +53,7 @@ describe("commands and Proxmox: the badge follows the class of the action", () =
       "Deletes",
     );
     expect(actionLabel({ risk: "R3", classification: "opaque" })).toBe(
-      "Needs a look",
+      "Unclassified command",
     );
   });
 
@@ -75,6 +75,6 @@ describe("the tier is unchanged: colour and Details", () => {
 
   test("the technical tier label is still available for Details", () => {
     expect(riskView("R4").label).toBe("Destructive");
-    expect(riskView("R3").label).toBe("Big change");
+    expect(riskView("R3").label).toBe("Elevated risk");
   });
 });

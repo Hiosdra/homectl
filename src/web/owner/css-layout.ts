@@ -4,7 +4,7 @@
 // spacing on phones is the tab bar height plus the safe-area inset, so content
 // never sits under the bar.
 export const LAYOUT_CSS = `
-:root { --tabbar-h: 76px; --sidebar-w: 264px; --column-max: 820px; }
+:root { --tabbar-h: 76px; --sidebar-w: 224px; --column-max: 880px; }
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 html { scroll-padding-top: 80px; scroll-padding-bottom: calc(var(--tabbar-h) + 24px); }
 /* On phones the sidebar wrapper is transparent: its parts keep their own fixed and
@@ -42,6 +42,7 @@ nav[aria-label="Owner sections"] button { min-width: 0; flex-direction: column; 
   border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: 12px;
   font-weight: 600; line-height: 1.2; position: relative; }
 nav[aria-label="Owner sections"] button > span:not(.nav-count) { min-width: 0; overflow-wrap: anywhere; text-align: center; }
+nav .nav-label-wide { display: none; }
 nav[aria-label="Owner sections"] button:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
 nav[aria-label="Owner sections"] button .icon { width: 21px; height: 21px; }
 nav[aria-label="Owner sections"] button.active { color: var(--accent-soft-ink); background: var(--accent-soft);
@@ -76,6 +77,8 @@ main.main { flex: 1; width: 100%; max-width: var(--column-max); margin: 0 auto; 
 .session-note .icon { width: 16px; height: 16px; }
 
 @media (min-width: 900px) {
+  nav .nav-label-wide { display: inline; }
+  nav .nav-label-compact { display: none; }
   .shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); align-items: start; }
   html { scroll-padding-bottom: 24px; }
   .sidebar { display: flex; grid-column: 1; grid-row: 1; flex-direction: column; position: sticky; top: 0;
@@ -98,7 +101,7 @@ main.main { flex: 1; width: 100%; max-width: var(--column-max); margin: 0 auto; 
   .sidebar-foot { display: flex; margin-top: auto; padding: 14px 16px 20px; border-top: 1px solid var(--line); }
   .sidebar-foot .sign-out { width: 100%; justify-content: flex-start; min-height: var(--touch); color: var(--ink-2); }
   .sidebar-foot .sign-out:hover:not(:disabled) { color: var(--ink); background: var(--surface-2); }
-  main.main { grid-column: 2; grid-row: 1; max-width: var(--column-max); padding: 40px 44px 72px; }
+  main.main { grid-column: 2; grid-row: 1; max-width: var(--column-max); padding: 32px clamp(24px, 4vw, 44px) 72px; }
   .decision-actions { position: static; margin: 14px 0 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
   .decision { position: static; margin: 0 0 16px; padding: 20px; border-radius: var(--r); border: 1px solid var(--line);
     box-shadow: var(--shadow); }
@@ -106,7 +109,7 @@ main.main { flex: 1; width: 100%; max-width: var(--column-max); margin: 0 auto; 
 
 @media (prefers-reduced-motion: no-preference) {
   main.main { animation: owner-rise .22s var(--ease) backwards; }
-  .dialog-backdrop > div { animation: owner-sheet .24s var(--ease) backwards; }
+  .owner-dialog[open] { animation: owner-sheet .24s var(--ease) backwards; }
   .toast { animation: owner-rise .22s var(--ease) backwards; }
   .live-status.good .live-dot { animation: owner-pulse 2.6s ease-in-out infinite; }
   button, nav button, details > summary::after { transition-property: background-color, border-color, color, transform;

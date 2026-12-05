@@ -28,7 +28,6 @@ import {
   keyEndpointOf,
   loadReviewerSettings,
   normalizeModel,
-  providerOf,
   type ReviewerSettings,
   saveReviewerSettings,
 } from "./reviewer-settings";
@@ -108,6 +107,17 @@ export class AiHelperRoutes implements RouteExtension {
     stepUp: (password: unknown) => Promise<void>,
   ): Promise<unknown> {
     switch (path) {
+      case "/v1/owner/ai-helper/key-status": {
+        const request = parseProviderRequest(input, ["provider", "baseUrl"]);
+        const spec = providerSpec(request.provider, request.baseUrl);
+        const current = await loadReviewerSettings(this.options.settingsPath);
+        return keyStatus(
+          this.options.env,
+          this.options.keys,
+          current,
+          spec.chatUrl,
+        );
+      }
       case "/v1/owner/ai-helper/models":
         return this.models(
           parseProviderRequest(input, ["provider", "baseUrl", "apiKey"]),
@@ -132,21 +142,21 @@ export class AiHelperRoutes implements RouteExtension {
     }
   }
 
-  // A key typed into this form is for this request. A saved key may only be
-  // sent to the chat address it was saved for, so "OpenRouter" and "OpenRouter,
-  // always free" share one key, and no other provider ever sees it.
+  // The vault resolves the selected destination independently of the active
+  // reviewer. It never gives a key to another provider.
   private async keyFor(
     request: ProviderRequest,
     spec: ProviderSpec,
     settings: ReviewerSettings,
   ): Promise<string | undefined> {
-    const matches =
-      providerOf(settings) !== undefined && settings.endpoint === spec.chatUrl;
     const key =
       request.apiKey ??
-      (matches
-        ? await reviewerApiKey(this.options.env, this.options.keys, settings)
-        : undefined);
+      (await reviewerApiKey(
+        this.options.env,
+        this.options.keys,
+        settings,
+        spec.chatUrl,
+      ));
     if (key === undefined && spec.keyRequired)
       throw new HomectlError(
         2,
@@ -215,9 +225,13 @@ export class AiHelperRoutes implements RouteExtension {
       model: request.model,
     };
     if (request.apiKey === undefined && spec.keyRequired) {
-      await this.keyFor(request, spec, settings);
+      await this.keyFor(request, spec, current);
     } else if (request.apiKey !== undefined) {
-      await this.options.keys.save(request.apiKey, spec.chatUrl);
+      await this.options.keys.save(
+        request.apiKey,
+        spec.chatUrl,
+        keyEndpointOf(current),
+      );
     }
     const doc = await this.options.store.document();
     const target =
@@ -254,11 +268,20 @@ export class AiHelperRoutes implements RouteExtension {
     input: Record<string, unknown>,
     stepUp: (password: unknown) => Promise<void>,
   ) {
-    refuseUnknown(input, ["password"]);
+    refuseUnknown(input, ["password", "provider", "baseUrl"]);
+    const selection =
+      input.provider === undefined && input.baseUrl === undefined
+        ? undefined
+        : parseProviderRequest(input, ["provider", "baseUrl", "password"]);
     await stepUp(input.password);
-    await this.options.keys.remove();
-    const doc = await this.options.store.document();
     const settings = await loadReviewerSettings(this.options.settingsPath);
+    const endpoint =
+      selection === undefined
+        ? settings.endpoint
+        : providerSpec(selection.provider, selection.baseUrl).chatUrl;
+    if (endpoint !== undefined)
+      await this.options.keys.remove(endpoint, keyEndpointOf(settings));
+    const doc = await this.options.store.document();
     await this.options.events?.emit(
       "settings.updated",
       "ai-helper",
@@ -289,7 +312,11 @@ export class AiHelperRoutes implements RouteExtension {
         2,
         "Set the AI helper endpoint before saving its key",
       );
-    await this.options.keys.save(apiKey, settings.endpoint);
+    await this.options.keys.save(
+      apiKey,
+      settings.endpoint,
+      keyEndpointOf(settings),
+    );
     const doc = await this.options.store.document();
     await this.options.events?.emit(
       "settings.updated",

@@ -9,6 +9,7 @@ import { Notice, type Tone } from "./ui";
 
 export interface NavItem {
   label: string;
+  compactLabel?: string;
   hash: string;
   name: Route["name"];
   icon: IconName;
@@ -21,7 +22,13 @@ export const NAV: NavItem[] = [
   { label: "Needs you", hash: "#/", name: "overview", icon: "inbox" },
   { label: "Assistants", hash: "#/agents", name: "agents", icon: "bot" },
   { label: "Machines", hash: "#/machines", name: "machines", icon: "server" },
-  { label: "Permissions", hash: "#/policy", name: "policy", icon: "shield" },
+  {
+    label: "Permissions",
+    compactLabel: "Access",
+    hash: "#/policy",
+    name: "policy",
+    icon: "shield",
+  },
 ];
 
 // A small dot and a word: the connection state, never a pill that competes with
@@ -85,16 +92,25 @@ export function MainNav({
     <nav aria-label="Owner sections">
       {items.map((item) => {
         const count = counts[item.name] ?? 0;
+        const active =
+          current === item.name ||
+          (item.name === "overview" &&
+            (current === "approval" || current === "secret"));
         return (
           <button
             key={item.hash}
             type="button"
-            className={current === item.name ? "active" : ""}
-            aria-current={current === item.name ? "page" : undefined}
+            className={active ? "active" : ""}
+            aria-current={active ? "page" : undefined}
             onClick={() => onGo(item.hash)}
           >
             <Icon name={item.icon} />
-            <span>{item.label}</span>
+            <span className={item.compactLabel ? "nav-label-wide" : undefined}>
+              {item.label}
+            </span>
+            {item.compactLabel ? (
+              <span className="nav-label-compact">{item.compactLabel}</span>
+            ) : null}
             {count > 0 ? <span className="nav-count">{count}</span> : null}
           </button>
         );

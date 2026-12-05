@@ -4,6 +4,12 @@
 // share these rules.
 export const PERMISSIONS_CSS = `
 .section-lead { margin: -4px 0 12px; }
+.permission-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start; gap: 14px; margin-bottom: 18px; }
+.permission-controls > section { margin: 0; min-width: 0; }
+.approval-mode fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.approval-mode .radio-group { margin: 0; gap: 8px; }
+.approval-mode .radio-row { padding: 10px 12px; }
 
 .grouped { list-style: none; margin: 8px 0 0; padding: 0; border: 1px solid var(--line);
   border-radius: var(--r); background: var(--surface); overflow: hidden; }
