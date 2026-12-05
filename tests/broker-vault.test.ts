@@ -28,6 +28,7 @@ import {
   managedEntries,
   readFields,
   readSshKey,
+  title,
 } from "../src/vault/entries";
 import { WHY } from "./request-context-fixture";
 
@@ -328,6 +329,7 @@ test("an AI helper setup approval keeps its key private and applies the reviewed
     owner,
   );
   const agent = { endpoint: daemon.endpoint, authorization: `Bearer ${token}` };
+  const endpoint = "https://api.openai.com/v1/chat/completions";
   const requestBody = { provider: "openai", model: "fixture-model" };
   const path = "/v1/setup/request/ai-helper";
   await expect(
@@ -345,7 +347,7 @@ test("an AI helper setup approval keeps its key private and applies the reviewed
       setup: {
         input: {
           provider: "openai",
-          endpoint: "https://api.openai.com/v1/chat/completions",
+          endpoint,
           model: "fixture-model",
         },
       },
@@ -382,8 +384,8 @@ test("an AI helper setup approval keeps its key private and applies the reviewed
       ),
     ),
   );
-  const successAt = results.findIndex((item) => item.status === "fulfilled");
   expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
+  const approvedKey = results[0]?.status === "fulfilled" ? first : second;
   const result = await callBroker<{ state: string }>(
     "/v1/wait",
     { id: request.id, timeoutMs: 5000 },
@@ -394,11 +396,15 @@ test("an AI helper setup approval keeps its key private and applies the reviewed
     join(dir, "homelab.kdbx"),
     passwordSource(PASSWORD),
   );
-  const entry = findUnique(managedEntries(database.db), REVIEWER_KEY_ENTRY);
-  if (!entry) throw new Error("AI helper key was not persisted");
-  expect(readFields(entry)[REVIEWER_KEY_FIELD]).toBe(
-    [first, second][successAt],
-  );
+  const entries = managedEntries(database.db)
+    .filter((entry) => title(entry).startsWith(REVIEWER_KEY_ENTRY))
+    .map(readFields);
+  expect(entries).toEqual([
+    {
+      [REVIEWER_KEY_FIELD]: approvedKey,
+      "Reviewer endpoint": endpoint,
+    },
+  ]);
   const state = compatPaths(inventoryPath).state;
   for (const response of [request, review, results, result]) {
     expect(JSON.stringify(response)).not.toContain(first);
@@ -408,7 +414,7 @@ test("an AI helper setup approval keeps its key private and applies the reviewed
   expect(operations).not.toContain(first);
   expect(operations).not.toContain(second);
   const settings = await readFile(join(state, "reviewer.json"), "utf8");
-  expect(settings).toContain("https://api.openai.com/v1/chat/completions");
+  expect(settings).toContain(endpoint);
   expect(settings).not.toContain(first);
   expect(settings).not.toContain(second);
 });
