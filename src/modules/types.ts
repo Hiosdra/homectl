@@ -5,7 +5,7 @@
 import type { Classification, Risk } from "../core/contracts";
 import type { ProcessResult } from "../types";
 
-export type ModuleFieldKind = "text" | "url" | "secret-entry";
+export type ModuleFieldKind = "text" | "url" | "secret-entry" | "choice";
 
 // One setting the panel shows. Secrets never appear here: a secret-entry field
 // names the vault entry that holds them, and the panel writes that entry itself.

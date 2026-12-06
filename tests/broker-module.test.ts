@@ -163,6 +163,41 @@ describe("UniFi through the broker", () => {
     });
   });
 
+  test("a fixed IP for a UUID client is sent only after approval", async () => {
+    const broker = await makeBroker();
+    const path = "rest/user/5ae068c8-bd74-4a2d-8391-ace1cfcc25d8";
+    const body = {
+      use_fixedip: true,
+      fixed_ip: "192.0.2.42",
+      network_id: "a0abdc1f-aa83-44c9-a64f-ce28ac73994f",
+    };
+    const view = (await unifi(broker, {
+      method: "PUT",
+      path,
+      body,
+    })) as { id: string; state: string; fingerprint: string };
+    expect(view.state).toBe("awaiting-approval");
+    expect(fake.calls).toEqual([]);
+
+    const decision = {
+      operationId: view.id,
+      fingerprint: view.fingerprint,
+      decision: "approve-once",
+      surface: "panel",
+    } as const;
+    await expect(broker.decide({ ...decision, stepUp: false })).rejects.toThrow(
+      "confirm your identity",
+    );
+    expect(fake.calls).toEqual([]);
+    await broker.decide({ ...decision, stepUp: true });
+    await broker.settled();
+
+    expect((await broker.status(agent, view.id)).state).toBe("succeeded");
+    expect(fake.calls.filter((call) => call.method === "PUT")).toMatchObject([
+      { path: `/proxy/network/api/s/default/${path}`, body },
+    ]);
+  });
+
   test("a network change needs the owner's password and cannot be remembered", async () => {
     const broker = await makeBroker();
     const view = (await unifi(broker, {
@@ -190,7 +225,45 @@ describe("UniFi through the broker", () => {
     expect((await broker.status(agent, view.id)).state).toBe("succeeded");
   });
 
-  test("changed settings after approval-request fail the operation without a request", async () => {
+  test("an uncommon request waits for the owner and cannot be remembered", async () => {
+    const broker = await makeBroker();
+    const path = "v2/new-resource/1";
+    const body = { enabled: false };
+    const view = (await unifi(broker, { method: "PATCH", path, body })) as {
+      id: string;
+      fingerprint: string;
+      state: string;
+    };
+    expect(view.state).toBe("awaiting-approval");
+    const decision = {
+      operationId: view.id,
+      fingerprint: view.fingerprint,
+      surface: "panel",
+    } as const;
+    await expect(
+      broker.decide({ ...decision, decision: "approve-once", stepUp: false }),
+    ).rejects.toThrow("confirm your identity");
+    await expect(
+      broker.decide({
+        ...decision,
+        decision: "approve-remember",
+        stepUp: true,
+      }),
+    ).rejects.toThrow();
+    expect(fake.calls).toEqual([]);
+    await broker.decide({
+      ...decision,
+      decision: "approve-once",
+      stepUp: true,
+    });
+    await broker.settled();
+    expect((await broker.status(agent, view.id)).state).toBe("succeeded");
+    expect(fake.calls.filter((call) => call.method === "PATCH")).toMatchObject([
+      { path: "/proxy/network/v2/api/site/default/new-resource/1", body },
+    ]);
+  });
+
+  test("switching to Read only invalidates a queued write and denies new writes", async () => {
     const broker = await makeBroker();
     const view = (await unifi(broker, {
       method: "POST",
@@ -200,7 +273,7 @@ describe("UniFi through the broker", () => {
     const text = await readFile(inventoryPath, "utf8");
     await writeFile(
       inventoryPath,
-      text.replace("site: default", "site: other"),
+      text.replace("site: default", "site: default\n    mode: read-only"),
     );
     await broker.decide({
       operationId: view.id,
@@ -211,6 +284,13 @@ describe("UniFi through the broker", () => {
     });
     await broker.settled();
     expect((await broker.status(agent, view.id)).state).toBe("failed");
+    await expect(
+      unifi(broker, {
+        method: "POST",
+        path: "cmd/stamgr",
+        body: { cmd: "block-sta", mac: MAC },
+      }),
+    ).rejects.toThrow("Read only mode");
     expect(fake.calls).toEqual([]);
   });
 
@@ -225,7 +305,7 @@ describe("UniFi through the broker", () => {
     ).rejects.toThrow("not in this client's grants");
     await expect(
       unifi(broker, { method: "GET", path: "rest/account" }),
-    ).rejects.toThrow("not in homectl's list");
+    ).rejects.toThrow("cannot be requested");
     await expect(
       agentMethod(broker, "/v1/module", { ...WHY, module: "proxmox" }, agent),
     ).rejects.toThrow("use their own tool");

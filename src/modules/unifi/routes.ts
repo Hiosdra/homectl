@@ -1,12 +1,14 @@
-// The UniFi Network requests homectl may plan. Anything not in this table is
-// refused before it becomes an operation. Paths are relative to the site:
+// UniFi Network requests with known behavior get a specific approval policy.
+// Other site requests use the owner-only policy. Paths are relative to the site:
 // "stat/device" is the classic API (/proxy/network/api/s/<site>/...), and a "v2/"
 // prefix is the newer one (/proxy/network/v2/api/site/<site>/...).
 import type { Classification, Risk } from "../../core/contracts";
 import { HomectlError } from "../../types";
 import type { ModulePlan } from "../types";
 
-export type UnifiMethod = "GET" | "POST" | "PUT" | "DELETE";
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
+export type UnifiMethod = (typeof METHODS)[number];
+export type UnifiMode = "read-only" | "read-write";
 
 export interface UnifiRequest {
   method: UnifiMethod;
@@ -15,8 +17,18 @@ export interface UnifiRequest {
 }
 
 const ID = "[0-9a-f]{24}";
+const CLIENT_PATH = new RegExp(
+  `^rest/user/(?:${ID}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$`,
+);
 const MAC = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
 const BODY_LIMIT = 64 * 1024;
+const SITE_PATH =
+  /^(?:stat|rest|cmd|v2)\/[a-z0-9][a-z0-9_:-]*(?:\/[a-z0-9][a-z0-9_:-]*)*$/;
+const COMMAND_PATH = /(?:^|\/)cmd(?:\/|$)/;
+const PRIVATE_RESOURCE =
+  /(?:^|\/)(?:accounts?|admins?|auth|credentials?|sessions?|tokens?|api[-_]?keys?)(?:\/|$)/;
+export const UNIFI_SECRET_KEY =
+  /^x_|password|passphrase|secret|token|psk|api[-_]?key|private[-_]?key|cookie|authorization/i;
 
 const READS: [RegExp, string, string][] = [
   [/^stat\/health$/, "Read network health", "Network"],
@@ -72,15 +84,14 @@ function refuse(message: string): never {
   throw new HomectlError(2, message);
 }
 
-// UniFi marks secret values with an x_ prefix (x_passphrase, x_password, ...).
-// Agents never send them: the owner sets passwords in UniFi itself.
+// UniFi often marks secrets with an x_ prefix. Agents never send secret fields.
 function hasSecretKey(value: unknown, depth = 0): boolean {
   if (depth > 12) return true;
   if (Array.isArray(value))
     return value.some((v) => hasSecretKey(v, depth + 1));
   if (value === null || typeof value !== "object") return false;
   return Object.entries(value).some(
-    ([key, v]) => key.startsWith("x_") || hasSecretKey(v, depth + 1),
+    ([key, v]) => UNIFI_SECRET_KEY.test(key) || hasSecretKey(v, depth + 1),
   );
 }
 
@@ -90,15 +101,14 @@ export function validateUnifiRequest(
   const { method, path, body } = input;
   if (
     typeof method !== "string" ||
-    !["GET", "POST", "PUT", "DELETE"].includes(method)
+    !(METHODS as readonly string[]).includes(method)
   )
-    refuse("method must be GET, POST, PUT or DELETE");
+    refuse("method must be GET, POST, PUT, PATCH or DELETE");
   if (
     typeof path !== "string" ||
     path.length > 200 ||
-    !/^(v2\/)?[a-z0-9/_:-]+$/.test(path) ||
-    path.includes("//") ||
-    path.endsWith("/")
+    path !== path.trim() ||
+    !SITE_PATH.test(path)
   )
     refuse("path must be a UniFi site path such as stat/device");
   if (body !== undefined) {
@@ -137,9 +147,14 @@ function command(request: UnifiRequest): Shape | undefined {
   if (!table) return undefined;
   const body = request.body ?? {};
   const cmd = body.cmd;
-  const entry = typeof cmd === "string" ? table[cmd] : undefined;
-  if (!entry || typeof cmd !== "string")
-    refuse("This UniFi command is not supported");
+  if (
+    typeof cmd !== "string" ||
+    cmd !== cmd.trim() ||
+    !/^[a-z0-9][a-z0-9_-]*$/.test(cmd)
+  )
+    refuse("Give the UniFi command name in body.cmd");
+  const entry = Object.hasOwn(table, cmd) ? table[cmd] : undefined;
+  if (!entry) return undefined;
   const mac = body.mac;
   if (typeof mac !== "string" || !MAC.test(mac))
     refuse("Give the device or client MAC address as aa:bb:cc:dd:ee:ff");
@@ -152,8 +167,7 @@ function command(request: UnifiRequest): Shape | undefined {
   if (cmd === "authorize-guest") {
     for (const key of ["minutes", "up", "down", "bytes"]) allowed.add(key);
   }
-  if (Object.keys(body).some((key) => !allowed.has(key)))
-    refuse("This UniFi command takes other fields");
+  if (Object.keys(body).some((key) => !allowed.has(key))) return undefined;
   const port = cmd === "power-cycle" ? ` port ${body.port_idx}` : "";
   return {
     impact: `${entry[0]} ${mac}${port}`,
@@ -204,10 +218,7 @@ function config(request: UnifiRequest): Shape | undefined {
     };
   }
   // A known client's name or fixed IP.
-  if (
-    request.method === "PUT" &&
-    new RegExp(`^rest/user/${ID}$`).test(request.path)
-  ) {
+  if (request.method === "PUT" && CLIENT_PATH.test(request.path)) {
     if (request.body === undefined) refuse("This change needs a body");
     return {
       impact: `Change known client ${request.path.slice(10)}`,
@@ -220,8 +231,49 @@ function config(request: UnifiRequest): Shape | undefined {
   return undefined;
 }
 
-export function planUnifi(input: Record<string, unknown>): ModulePlan {
+function otherSiteRequest(request: UnifiRequest): Shape {
+  if (
+    PRIVATE_RESOURCE.test(request.path) ||
+    (COMMAND_PATH.test(request.path) && request.method !== "POST")
+  )
+    refuse("This UniFi site resource cannot be requested through homectl");
+  if (
+    (request.method === "PUT" || request.method === "PATCH") &&
+    request.body === undefined
+  )
+    refuse("This change needs a body");
+  const read = request.method === "GET";
+  return {
+    impact: read
+      ? `Read UniFi ${request.path}`
+      : `${request.method} ${request.path} on UniFi (may interrupt the network)`,
+    classification: read
+      ? "inspect"
+      : request.method === "DELETE"
+        ? "destructive"
+        : "mutation",
+    risk: "R4",
+    ownerOnly: true,
+    area: "Network",
+  };
+}
+
+export function parseUnifiMode(value: unknown = "read-write"): UnifiMode {
+  if (value !== "read-only" && value !== "read-write")
+    refuse("UniFi mode must be read-only or read-write");
+  return value;
+}
+
+export function planUnifi(
+  input: Record<string, unknown>,
+  mode: UnifiMode = "read-write",
+): ModulePlan {
   const request = validateUnifiRequest(input);
+  if (mode === "read-only" && request.method !== "GET")
+    throw new HomectlError(
+      3,
+      "UniFi is in Read only mode. To request changes, the owner can select Read-write in System, Integrations.",
+    );
   let shape: Shape | undefined;
   if (request.method === "GET") {
     const read = READS.find(([pattern]) => pattern.test(request.path));
@@ -234,10 +286,7 @@ export function planUnifi(input: Record<string, unknown>): ModulePlan {
         area: read[2],
       };
   } else shape = command(request) ?? config(request);
-  if (!shape)
-    refuse(
-      `UniFi ${request.method} ${request.path} is not in homectl's list of supported requests`,
-    );
+  shape ??= otherSiteRequest(request);
   return {
     request: { ...request },
     argv: ["unifi", request.method, request.path],

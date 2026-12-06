@@ -88,6 +88,7 @@ describe("Integrations routes", () => {
       url: SETTINGS.url,
       cert_sha256: DIGEST,
       credential_entry: "homectl-unifi",
+      mode: "read-only",
     });
     expect(stored?.site).toBeUndefined();
     expect(await readFile(String(stored?.cert_file), "utf8")).toBe(
@@ -98,6 +99,41 @@ describe("Integrations routes", () => {
     const listed = JSON.stringify(await call("/v1/owner/modules"));
     expect(listed).not.toContain("pw-fixture");
     expect(listed).toContain('"username":"homectl"');
+    expect(listed).toContain('"mode":"read-only"');
+    await call("/v1/owner/modules/save", {
+      id: "unifi",
+      enabled: true,
+      settings: { mode: "read-write" },
+    });
+    expect((await loadInventory(inventoryPath)).modules?.unifi?.mode).toBe(
+      "read-write",
+    );
+  });
+
+  test("legacy settings read as Read-write and unsupported modes are refused", async () => {
+    await writeFile(
+      inventoryPath,
+      `version: 1\nmachines: {}\nmodules:\n  unifi:\n    enabled: false\n    url: https://192.0.2.1\n`,
+    );
+    expect(await call("/v1/owner/modules")).toMatchObject({
+      modules: [
+        expect.objectContaining({ id: "proxmox" }),
+        expect.objectContaining({
+          id: "unifi",
+          settings: { url: SETTINGS.url, mode: "read-write" },
+        }),
+      ],
+    });
+    await expect(
+      call("/v1/owner/modules/save", {
+        id: "unifi",
+        enabled: false,
+        settings: { mode: "admin" },
+      }),
+    ).rejects.toThrow("UniFi mode");
+    expect(
+      (await loadInventory(inventoryPath)).modules?.unifi?.mode,
+    ).toBeUndefined();
   });
 
   test("a different certificate than the one confirmed is refused", async () => {

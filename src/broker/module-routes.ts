@@ -19,6 +19,7 @@ import {
   type PresentedCertificate,
   presentedCertificate,
 } from "../modules/unifi/client";
+import { parseUnifiMode } from "../modules/unifi/routes";
 import { protect } from "../platform";
 import { HomectlError } from "../types";
 import { moduleContext } from "./module-exec";
@@ -36,8 +37,6 @@ interface Options {
   certificate?: (url: string) => Promise<PresentedCertificate>;
   fetcher?: ModuleFetch;
 }
-
-const SETTINGS_KEYS = ["url", "site", "credential_entry"];
 
 function record(value: unknown, field: string): Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value))
@@ -103,6 +102,10 @@ export class ModuleRoutes implements RouteExtension {
         MODULES.map(async (module) => {
           const settings = storedSettings(inventory, module.id) ?? {};
           const entry = settings.credential_entry;
+          const keys = module.fields.map((field) => field.key);
+          if (module.id === "unifi") {
+            settings.mode ??= settings.url ? "read-write" : "read-only";
+          }
           const account =
             typeof entry === "string"
               ? await this.options
@@ -119,8 +122,8 @@ export class ModuleRoutes implements RouteExtension {
             fields: module.fields,
             // Only the settings the panel shows; never a secret.
             settings: Object.fromEntries(
-              Object.entries(settings).filter(([key]) =>
-                [...SETTINGS_KEYS, "cert_sha256"].includes(key),
+              Object.entries(settings).filter(
+                ([key]) => key === "cert_sha256" || keys.includes(key),
               ),
             ),
             account,
@@ -149,8 +152,10 @@ export class ModuleRoutes implements RouteExtension {
     const enabled = input.enabled;
     const changes =
       input.settings === undefined ? {} : record(input.settings, "settings");
-    if (Object.keys(changes).some((key) => !SETTINGS_KEYS.includes(key)))
+    const keys = module.fields.map((field) => field.key);
+    if (Object.keys(changes).some((key) => !keys.includes(key)))
       throw new HomectlError(2, "Unknown module setting");
+    if (changes.mode !== undefined) parseUnifiMode(changes.mode);
     const account =
       input.account === undefined
         ? undefined
@@ -195,6 +200,9 @@ export class ModuleRoutes implements RouteExtension {
             Object.entries(changes).filter(([, v]) => v !== "" && v !== null),
           ),
         };
+        if (id === "unifi" && previous.url === undefined) {
+          settings.mode ??= "read-only";
+        }
         if (pem !== undefined) {
           const digest = certificateDigest(pem);
           const file = join(

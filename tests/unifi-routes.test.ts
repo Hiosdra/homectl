@@ -113,11 +113,79 @@ describe("UniFi request table", () => {
     ).toMatchObject({ risk: "R3", ownerOnly: false });
   });
 
-  test("unknown, malformed and secret-carrying requests are refused", () => {
+  test("Read only permits GET requests and blocks changes", () => {
+    expect(
+      planUnifi({ method: "GET", path: "stat/health" }, "read-only"),
+    ).toMatchObject({
+      classification: "inspect",
+      risk: "R1",
+    });
+    expect(() =>
+      planUnifi(
+        {
+          method: "POST",
+          path: "cmd/devmgr",
+          body: { cmd: "restart", mac: MAC },
+        },
+        "read-only",
+      ),
+    ).toThrow("Read only mode");
+    expect(() =>
+      planUnifi(
+        { method: "PATCH", path: "v2/new-resource/1", body: { enabled: true } },
+        "read-only",
+      ),
+    ).toThrow("Read only mode");
+  });
+
+  test("new site requests use the owner-only policy", () => {
+    expect(
+      planUnifi({ method: "GET", path: "v2/new-resource" }, "read-only"),
+    ).toMatchObject({
+      classification: "inspect",
+      risk: "R4",
+      ownerOnly: true,
+    });
+    expect(
+      planUnifi({
+        method: "PATCH",
+        path: "v2/new-resource/1",
+        body: { enabled: true },
+      }),
+    ).toMatchObject({
+      classification: "mutation",
+      risk: "R4",
+      ownerOnly: true,
+    });
+    expect(
+      planUnifi({ method: "DELETE", path: "rest/new-resource/1" }),
+    ).toMatchObject({
+      classification: "destructive",
+      risk: "R4",
+      ownerOnly: true,
+    });
+  });
+
+  test("unrecognized commands and extra fields use the owner-only policy", () => {
+    for (const body of [
+      { cmd: "future-command", mac: MAC },
+      { cmd: "restart", mac: MAC, extra: 1 },
+      { cmd: "constructor", mac: MAC },
+    ]) {
+      expect(
+        planUnifi({ method: "POST", path: "cmd/devmgr", body }),
+      ).toMatchObject({
+        risk: "R4",
+        ownerOnly: true,
+      });
+    }
+  });
+
+  test("out-of-scope, malformed and secret-carrying requests are refused", () => {
     expect(refusal({ method: "GET", path: "rest/account" })).toContain(
-      "not in homectl's list",
+      "cannot be requested",
     );
-    expect(refusal({ method: "PATCH", path: "stat/device" })).toContain(
+    expect(refusal({ method: "OPTIONS", path: "stat/device" })).toContain(
       "method",
     );
     expect(refusal({ method: "GET", path: "../api/auth" })).toContain("path");
@@ -129,9 +197,9 @@ describe("UniFi request table", () => {
       refusal({
         method: "POST",
         path: "cmd/devmgr",
-        body: { cmd: "adopt", mac: MAC },
+        body: { cmd: "/adopt", mac: MAC },
       }),
-    ).toContain("not supported");
+    ).toContain("command name");
     expect(
       refusal({
         method: "POST",
@@ -139,13 +207,7 @@ describe("UniFi request table", () => {
         body: { cmd: "restart", mac: "x" },
       }),
     ).toContain("MAC");
-    expect(
-      refusal({
-        method: "POST",
-        path: "cmd/devmgr",
-        body: { cmd: "restart", mac: MAC, extra: 1 },
-      }),
-    ).toContain("other fields");
+    expect(refusal({ method: "GET", path: "stat/device\n" })).toContain("path");
     expect(
       refusal({
         method: "PUT",
@@ -156,8 +218,18 @@ describe("UniFi request table", () => {
     expect(
       refusal({ method: "PUT", path: `rest/networkconf/${ID}` }),
     ).toContain("needs a body");
+    expect(refusal({ method: "GET", path: "v2/cmd/devmgr" })).toContain(
+      "cannot be requested",
+    );
+    expect(refusal({ method: "GET", path: "v2/clients/%2e%2e" })).toContain(
+      "path",
+    );
     expect(
-      refusal({ method: "GET", path: `rest/networkconf/${ID}` }),
-    ).toContain("not in homectl's list");
+      refusal({
+        method: "POST",
+        path: "rest/new-resource",
+        body: { apiKey: "test-key" },
+      }),
+    ).toContain("Secrets are never accepted");
   });
 });
