@@ -24,6 +24,7 @@ beforeEach(async () => {
     cert_file: certFile,
     cert_sha256: certificateDigest(UNIFI_TEST_CERT),
     credential_entry: "homectl-unifi",
+    mode: "read-write",
   };
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
@@ -105,6 +106,43 @@ describe("UniFi client", () => {
       exitCode: 1,
       stderr: "UniFi returned HTTP 400",
     });
+    expect(fake.calls.at(-1)?.path).toBe("/api/auth/logout");
+  });
+
+  test("an API error in an HTTP 200 response fails without exposing its body", async () => {
+    const fake = fakeConsole();
+    const result = await runUnifi(
+      config,
+      { method: "GET", path: "rest/new-resource" },
+      context((url, init) =>
+        new URL(url).pathname.endsWith("/rest/new-resource")
+          ? Promise.resolve(
+              Response.json({ meta: { rc: "error", msg: "private-fixture" } }),
+            )
+          : fake.fetcher(url, init),
+      ),
+    );
+    expect(result).toEqual({
+      exitCode: 1,
+      stderr: "UniFi rejected the request",
+      stdout: "",
+    });
+    expect(fake.calls.at(-1)?.path).toBe("/api/auth/logout");
+  });
+
+  test("a non-JSON response does not look like a successful API call", async () => {
+    const fake = fakeConsole();
+    const result = await runUnifi(
+      config,
+      { method: "GET", path: "stat/device" },
+      context((url, init) =>
+        new URL(url).pathname.endsWith("/stat/device")
+          ? Promise.resolve(new Response("<html>sign in</html>"))
+          : fake.fetcher(url, init),
+      ),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("non-JSON response");
     expect(fake.calls.at(-1)?.path).toBe("/api/auth/logout");
   });
 

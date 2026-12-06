@@ -128,6 +128,9 @@ function UnifiCard({
   const ids = useId();
   const [url, setUrl] = useState(module.settings.url ?? "");
   const [site, setSite] = useState(module.settings.site ?? "");
+  const [mode, setMode] = useState(
+    module.settings.mode === "read-write" ? "read-write" : "read-only",
+  );
   const [entry, setEntry] = useState(
     module.settings.credential_entry ?? "homectl-unifi",
   );
@@ -174,7 +177,7 @@ function UnifiCard({
         await ownerCall("/v1/owner/modules/save", {
           id: "unifi",
           enabled,
-          settings: { url, site, credential_entry: entry },
+          settings: { url, site, credential_entry: entry, mode },
           ...(certificate && trusted
             ? { certificate: certificate.sha256 }
             : {}),
@@ -205,6 +208,33 @@ function UnifiCard({
         <StatusBadge on={module.enabled} />
       </div>
       <p className="small">{module.summary}</p>
+      <fieldset disabled={busy}>
+        <legend>Access mode</legend>
+        <label className="check-row">
+          <input
+            type="radio"
+            name={`${ids}-mode`}
+            value="read-only"
+            checked={mode === "read-only"}
+            onChange={() => setMode("read-only")}
+          />
+          Read only
+        </label>
+        <label className="check-row">
+          <input
+            type="radio"
+            name={`${ids}-mode`}
+            value="read-write"
+            checked={mode === "read-write"}
+            onChange={() => setMode("read-write")}
+          />
+          Read-write
+        </label>
+        <p className="small muted">
+          Read-write lets assistants request changes. Approvals still apply, and
+          the UniFi account needs permission to make the change.
+        </p>
+      </fieldset>
       <Field
         id={`${ids}-url`}
         label="Router address"

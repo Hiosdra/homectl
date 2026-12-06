@@ -269,16 +269,18 @@ Settings live in the inventory under `modules`. Secrets never do: they stay in t
 
 Set up in the panel: the console's address, its certificate, and a local UniFi account made for homectl. homectl reads the certificate the console presents and shows its fingerprint; once you trust it, it is saved next to the inventory and is the only certificate homectl accepts for that console. The account name and password go to a vault entry (default `homectl-unifi`). Changing the address means checking the new certificate first.
 
-Agents reach the console under the name `unifi`, granted like a machine in **Assistants**. Each request names a method and a site path; homectl refuses anything outside its list:
+Choose **Read only** for GET requests or **Read-write** to let assistants also request changes. New setups in the panel start in Read only. An existing inventory without `modules.unifi.mode` keeps Read-write. Changing the mode invalidates queued requests based on the previous settings. The UniFi account must have permission for the operation independently of the mode.
+
+Agents reach the console under the name `unifi`, granted like a machine in **Assistants**. Requests use relative `stat/`, `rest/`, `cmd/` or `v2/` site paths on the pinned console. Known operations have a specific policy. Other operations in these path families go to the owner for a one-time approval with the exact request, including the JSON body when present. Account and credential resources are outside this interface. This lets agents use new operations in the existing API families without a homectl update. A UniFi change to the API entry point or sign-in flow may still require an adapter update.
 
 | Kind                                                                   | Examples                                                                                                                                                                | Approval                                            |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | Reads (R1)                                                             | `GET stat/health`, `stat/device`, `stat/sta`, `rest/user`, `rest/networkconf`, `rest/wlanconf`, `rest/firewallrule`, `v2/firewall-policies`                             | none                                                |
 | Device and client commands (R2, firmware upgrade R3)                   | `POST cmd/devmgr` with `restart`, `power-cycle` (`port_idx`), `set-locate`, `upgrade`; `POST cmd/stamgr` with `block-sta`, `unblock-sta`, `kick-sta`, `authorize-guest` | the owner or an approver                            |
-| A known client's name or fixed IP (R3)                                 | `PUT rest/user/<id>`                                                                                                                                                    | the owner, with the password                        |
+| A known client's name or fixed IP (R3)                                 | `PUT rest/user/<id>` (UUID or legacy 24-character ID)                                                                                                                   | the owner, with the password                        |
 | Networks, Wi-Fi, firewall, port profiles, routes, device settings (R4) | `POST rest/networkconf`, `PUT rest/wlanconf/<id>`, `DELETE v2/firewall-policies/<id>`, `PUT rest/device/<id>`                                                           | only the owner, with the password; never remembered |
 
-Bodies never carry secrets: any `x_` field (for example `x_passphrase`) is refused, so Wi-Fi passwords are set in UniFi itself. Output hides secret-looking fields. A network or firewall change can cut the connection to the console or to machines; its approval says so.
+Bodies with secret-looking fields are refused, including `x_` fields such as `x_passphrase`. Set Wi-Fi passwords in UniFi itself. Output hides secret-looking fields. A network or firewall change can cut the connection to the console or to machines; its approval says so.
 
 ## Paths and environment
 

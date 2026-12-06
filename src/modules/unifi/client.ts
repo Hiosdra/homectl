@@ -7,10 +7,11 @@ import { readFile } from "node:fs/promises";
 import { connect } from "node:tls";
 import { HomectlError, type ProcessResult } from "../../types";
 import type { ModuleContext, ModuleFetch } from "../types";
-import type { UnifiRequest } from "./routes";
+import { UNIFI_SECRET_KEY, type UnifiMode, type UnifiRequest } from "./routes";
 
 export interface UnifiConfig {
   url: string;
+  mode: UnifiMode;
   site: string;
   cert_file: string;
   cert_sha256: string;
@@ -25,7 +26,6 @@ export interface PresentedCertificate {
 }
 
 const TIMEOUT_MS = 15_000;
-const OUTPUT_KEYS = /^x_|password|passphrase|secret|token|psk/i;
 
 export function certificateDigest(pem: string): string {
   return new X509Certificate(pem).fingerprint256
@@ -101,7 +101,7 @@ export function redactUnifi(value: unknown, depth = 0): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, v]) => [
       key,
-      OUTPUT_KEYS.test(key) ? "[hidden]" : redactUnifi(v, depth + 1),
+      UNIFI_SECRET_KEY.test(key) ? "[hidden]" : redactUnifi(v, depth + 1),
     ]),
   );
 }
@@ -183,22 +183,33 @@ export async function runUnifi(
       },
       ...(request.body ? { body: JSON.stringify(request.body) } : {}),
     });
-    let data: unknown = null;
-    try {
-      const parsed = (await response.json()) as { data?: unknown };
-      data =
-        parsed && typeof parsed === "object" && "data" in parsed
-          ? parsed.data
-          : parsed;
-    } catch {
-      // Some changes answer with an empty body.
-    }
     if (!response.ok)
       return {
         exitCode: 1,
         stdout: "",
         stderr: `UniFi returned HTTP ${response.status}`,
       };
+    // Some successful writes have no body. A nonempty reply must be JSON.
+    const text = await response.text();
+    let parsed: { data?: unknown; meta?: { rc?: unknown } } | null = null;
+    if (text.trim()) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr:
+            "UniFi returned a non-JSON response. Check the operation result before retrying.",
+        };
+      }
+    }
+    if (parsed?.meta?.rc === "error")
+      return { exitCode: 1, stdout: "", stderr: "UniFi rejected the request" };
+    const data =
+      parsed && typeof parsed === "object" && "data" in parsed
+        ? parsed.data
+        : parsed;
     return {
       exitCode: 0,
       stdout: JSON.stringify(redactUnifi(data)),

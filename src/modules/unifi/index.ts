@@ -4,7 +4,7 @@ import { isAbsolute } from "node:path";
 import { HomectlError } from "../../types";
 import type { IntegrationModule } from "../types";
 import { checkUnifi, runUnifi, type UnifiConfig } from "./client";
-import { planUnifi, validateUnifiRequest } from "./routes";
+import { parseUnifiMode, planUnifi, validateUnifiRequest } from "./routes";
 
 function text(
   raw: Record<string, unknown>,
@@ -19,7 +19,14 @@ function text(
 }
 
 export function parseUnifiConfig(raw: Record<string, unknown>): UnifiConfig {
-  const known = ["url", "site", "cert_file", "cert_sha256", "credential_entry"];
+  const known = [
+    "url",
+    "site",
+    "cert_file",
+    "cert_sha256",
+    "credential_entry",
+    "mode",
+  ];
   if (Object.keys(raw).some((key) => !known.includes(key)))
     throw new HomectlError(2, "Unknown UniFi setting");
   const url = text(
@@ -41,6 +48,7 @@ export function parseUnifiConfig(raw: Record<string, unknown>): UnifiConfig {
     );
   return {
     url,
+    mode: parseUnifiMode(raw.mode),
     site:
       raw.site === undefined
         ? "default"
@@ -70,9 +78,10 @@ export const unifiModule: IntegrationModule<UnifiConfig> = {
   id: "unifi",
   title: "UniFi Network",
   summary:
-    "Lets assistants read your UniFi network and ask to restart devices, block clients or change networks, Wi-Fi and firewall. Every change waits for you; network, Wi-Fi and firewall changes only you can approve.",
+    "Lets assistants inspect your UniFi network or request changes, depending on the access mode you choose.",
   target: "unifi",
   fields: [
+    { key: "mode", label: "Access mode", kind: "choice", required: false },
     {
       key: "url",
       label: "Console address",
@@ -98,7 +107,7 @@ export const unifiModule: IntegrationModule<UnifiConfig> = {
     },
   ],
   parseConfig: parseUnifiConfig,
-  plan: (input) => planUnifi(input),
+  plan: (input, config) => planUnifi(input, config.mode),
   run: (request, config, ctx) =>
     runUnifi(config, validateUnifiRequest(request), ctx),
   check: (config, ctx) => checkUnifi(config, ctx),
