@@ -4,6 +4,7 @@
 // sha256, unpacks it beside the running release and points the commands at the new one.
 // The previous release stays on disk, and `home-ctl update --rollback` points the commands
 // back at it. A source checkout uses `home-ctl update`. Other builds are told what to do.
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
   copyFile,
@@ -54,6 +55,7 @@ export type UpdateApplyOptions = {
   current?: string;
   // Signers to trust; defaults to the keys embedded in this build.
   trust?: TrustPolicy;
+  manifestSha256?: string;
   // Hardened Windows uses slots under broker custody, not user launchers.
   stageService?: {
     root: string;
@@ -113,6 +115,15 @@ export async function installRelease(
 
   // Nothing from the release is used until its signature has been checked.
   const manifestBytes = await download(`${base}/${MANIFEST_NAME}`, fetcher);
+  if (
+    options.manifestSha256 !== undefined &&
+    createHash("sha256").update(manifestBytes).digest("hex") !==
+      options.manifestSha256
+  )
+    throw new HomectlError(
+      5,
+      "The release manifest changed after the request was made.",
+    );
   const signature = new TextDecoder().decode(
     await download(`${base}/${SIGNATURE_NAME}`, fetcher),
   );

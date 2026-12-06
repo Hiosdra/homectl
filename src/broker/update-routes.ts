@@ -25,6 +25,7 @@ import {
 } from "../update-apply";
 import { isNewer, UpdateChecker } from "../update-check";
 import { HomectlError } from "../types";
+import { localUpdateFetcher, parseUpdateCandidate } from "./update-candidate";
 import type { RouteExtension } from "./server";
 import type { EventsPort } from "./types";
 
@@ -231,11 +232,35 @@ export class UpdateRoutes implements RouteExtension {
   ) {
     // First: no install is prepared, let alone started, without the owner password.
     await stepUp(input.password);
+    return this.runApply(() => this.applyApproved(input));
+  }
+
+  // Only the owner-approved setup dispatcher may call this entry point.
+  async applyCandidate(input: Record<string, unknown>) {
+    const candidate = parseUpdateCandidate(input);
+    const reason = blockedReason(this.#facts);
+    if (reason || !this.#serviceUpdate)
+      throw new HomectlError(
+        4,
+        reason ?? "The broker has no Windows service updater.",
+      );
+    return this.runApply(() =>
+      this.installApproved(candidate.version, {
+        manifestSha256: candidate.manifestSha256,
+        fetcher:
+          candidate.source === "local"
+            ? localUpdateFetcher(candidate.version)
+            : (url) => this.#fetch(url),
+      }),
+    );
+  }
+
+  private async runApply(apply: () => Promise<unknown>) {
     if (this.#applying)
       throw new HomectlError(4, "An update is already being applied.");
     this.#applying = true;
     try {
-      const applied = await this.applyApproved(input);
+      const applied = await apply();
       if (this.#serviceUpdate) this.#serviceUpdate.restart();
       else this.#applying = false;
       return applied;
@@ -273,10 +298,19 @@ export class UpdateRoutes implements RouteExtension {
     if (signature !== "verified")
       throw new HomectlError(5, REFUSED_SIGNATURE[signature]);
 
+    return this.installApproved(requested, {
+      fetcher: (url) => this.#fetch(url),
+    });
+  }
+
+  private async installApproved(
+    requested: string,
+    options: Pick<UpdateApplyOptions, "fetcher" | "manifestSha256">,
+  ) {
     let applied: UpdateApplied;
     try {
       applied = await this.#install(requested, {
-        fetcher: (url) => this.#fetch(url),
+        ...options,
         ...(this.#trust ? { trust: this.#trust } : {}),
         ...(this.#serviceUpdate
           ? { stageService: this.#serviceUpdate.stage }

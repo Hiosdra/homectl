@@ -56,6 +56,9 @@ export interface TrustPolicy {
 
 const HEX32 = /^[0-9a-f]{64}$/;
 const HEX64 = /^[0-9a-f]{128}$/;
+export const UPDATE_VERSION =
+  /^(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$/;
+
 const BASENAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 // A short, stable name for a public key: what the signature file and the rotation lists use.
@@ -68,6 +71,10 @@ export function keyIdOf(publicKeyHex: string): string {
 
 // Dotted numeric compare of the first three numbers; anything else is treated as 0.
 export function compareVersions(a: string, b: string): number {
+  const leftVersion = a.trim().replace(/^v/, "");
+  const rightVersion = b.trim().replace(/^v/, "");
+  if (UPDATE_VERSION.test(leftVersion) && UPDATE_VERSION.test(rightVersion))
+    return Bun.semver.order(leftVersion, rightVersion);
   const parts = (text: string) =>
     /^v?(\d+)\.(\d+)\.(\d+)/.exec(text.trim())?.slice(1, 4).map(Number) ?? [
       0, 0, 0,

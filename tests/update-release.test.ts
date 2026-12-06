@@ -420,6 +420,8 @@ describe("release trust rules", () => {
     expect(compareVersions("0.10.0", "0.9.9")).toBe(1);
     expect(compareVersions("v0.3.0", "0.3.0")).toBe(0);
     expect(compareVersions("0.2.9", "0.3.0")).toBe(-1);
+    expect(compareVersions("0.4.7-rc.2", "0.4.7-rc.10")).toBe(-1);
+    expect(compareVersions("0.4.7", "0.4.7-rc.10")).toBe(1);
   });
 
   test("two builds for the same platform and arch are refused rather than guessed", () => {

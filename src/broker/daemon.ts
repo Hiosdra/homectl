@@ -209,6 +209,18 @@ export async function startDaemon(config: DaemonConfig) {
       )
     : undefined;
   const settingsRoutes = new SettingsRoutes(config.state);
+  const updateRoutes = new UpdateRoutes({
+    events,
+    facts: {
+      ...installFacts(),
+      hardenedWindows:
+        config.mode === "hardened" && process.platform === "win32",
+      serviceUpdates: config.windowsServiceUpdate !== undefined,
+    },
+    ...(config.windowsServiceUpdate
+      ? { serviceUpdate: config.windowsServiceUpdate }
+      : {}),
+  });
   const executor: ExecutorPort = config.executor ?? {
     ...sshExecutor(config.inventoryPath, config.sshConfigPath),
     proxmox: proxmoxExecutor({ inventoryPath: config.inventoryPath }),
@@ -222,6 +234,9 @@ export async function startDaemon(config: DaemonConfig) {
       scans: new ScanRecords(config.state),
       settings: (path, input) => settingsRoutes.owner(path, input, settled),
       aiHelper: (path, input) => aiHelperRoutes.owner(path, input, settled),
+      ...(config.windowsServiceUpdate
+        ? { update: (input) => updateRoutes.applyCandidate(input) }
+        : {}),
       ...(hostPermissions === undefined
         ? {}
         : {
@@ -386,18 +401,7 @@ export async function startDaemon(config: DaemonConfig) {
       policyRoutes,
       settingsRoutes,
       ...(push ? [push] : []),
-      new UpdateRoutes({
-        events,
-        facts: {
-          ...installFacts(),
-          hardenedWindows:
-            config.mode === "hardened" && process.platform === "win32",
-          serviceUpdates: config.windowsServiceUpdate !== undefined,
-        },
-        ...(config.windowsServiceUpdate
-          ? { serviceUpdate: config.windowsServiceUpdate }
-          : {}),
-      }),
+      updateRoutes,
       new AutoModeRoutes({
         store: authz,
         settingsPath: reviewerSettingsPath,

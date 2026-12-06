@@ -24,6 +24,7 @@ export interface SetupExecDeps {
   settings: OwnerCall;
   aiHelper?: OwnerCall;
   permissions?: OwnerCall;
+  update?: (input: Record<string, unknown>) => Promise<unknown>;
 }
 
 const PRESET_LABEL: Record<string, string> = {
@@ -80,6 +81,8 @@ function summary(
       return "The managed sudo rules were validated and verified on the machine.";
     case "ai-helper":
       return "The AI helper connection was saved. The key, if provided, is in the vault.";
+    case "update":
+      return `homectl ${String(input.version)} is staged. The service will restart to activate it.`;
     case "approval-wait":
       return `Requests now wait for you up to ${describeApprovalWait(Number(input.waitMs))}.`;
   }
@@ -92,6 +95,7 @@ export function ownerSetupPort(deps: SetupExecDeps): SetupPort {
     };
   return {
     supportsSudoGrant: deps.permissions !== undefined,
+    supportsUpdate: deps.update !== undefined,
     async lastScan(address, port) {
       return deps.scans.last(address, port);
     },
@@ -223,6 +227,10 @@ async function execute(
           ? {}
           : { apiKey: request.reviewerApiKey }),
       });
+    case "update":
+      if (!deps.update)
+        throw new HomectlError(5, "Service updates are unavailable");
+      return deps.update(input);
     case "approval-wait":
       return deps.settings(APPROVAL_WAIT_PATH, { waitMs: input.waitMs });
   }

@@ -18,6 +18,9 @@ export interface SetupView {
     endpoint?: string;
     model?: string;
     keyRequired?: boolean;
+    version?: string;
+    source?: "github" | "local";
+    manifestSha256?: string;
   };
   presented?: { type: string; fingerprint: string }[];
 }

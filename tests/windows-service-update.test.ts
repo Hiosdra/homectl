@@ -37,27 +37,34 @@ test("a service launch accepts only a safe generation and ready marker", () => {
   ).toBeUndefined();
 });
 
-test("a staged service version publishes its copied executable digest before activation", async () => {
-  const root = await mkdtemp(join(tmpdir(), "homectl-windows-update-"));
-  try {
-    const executable = join(root, "verified.exe");
-    const bytes = Buffer.from([1, 9, 127, 255]);
-    await writeFile(executable, bytes);
-    await expect(
-      stageWindowsServiceRelease(root, "../other", executable),
-    ).rejects.toThrow("Invalid Windows service update version");
-    const staged = await stageWindowsServiceRelease(root, "0.4.5", executable);
-    const [slot, digest] = (await readFile(join(root, "pending"), "utf8"))
-      .trim()
-      .split("\n");
-    expect(staged).toMatchObject({ updated: true, version: "0.4.5" });
-    expect(slot).toMatch(/^0\.4\.5-[a-f0-9-]{36}$/);
-    expect(digest).toBe(createHash("sha256").update(bytes).digest("hex"));
-    expect(
-      await readFile(join(root, "versions", slot ?? "", "home-ctl.exe")),
-    ).toEqual(bytes);
-    expect(await Bun.file(join(root, "active")).exists()).toBe(false);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
+test.each(["0.4.5", "0.4.5-rc.2"])(
+  "stages %s with a digest and a slot accepted by installed service hosts",
+  async (version) => {
+    const root = await mkdtemp(join(tmpdir(), "homectl-windows-update-"));
+    try {
+      const executable = join(root, "verified.exe");
+      const bytes = Buffer.from([1, 9, 127, 255]);
+      await writeFile(executable, bytes);
+      await expect(
+        stageWindowsServiceRelease(root, "../other", executable),
+      ).rejects.toThrow("Invalid Windows service update version");
+      const staged = await stageWindowsServiceRelease(
+        root,
+        version,
+        executable,
+      );
+      const [slot, digest] = (await readFile(join(root, "pending"), "utf8"))
+        .trim()
+        .split("\n");
+      expect(staged).toMatchObject({ updated: true, version });
+      expect(slot).toMatch(/^0\.4\.5-[a-f0-9-]{36}$/);
+      expect(digest).toBe(createHash("sha256").update(bytes).digest("hex"));
+      expect(
+        await readFile(join(root, "versions", slot ?? "", "home-ctl.exe")),
+      ).toEqual(bytes);
+      expect(await Bun.file(join(root, "active")).exists()).toBe(false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);

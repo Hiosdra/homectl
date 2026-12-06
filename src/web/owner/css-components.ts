@@ -253,6 +253,16 @@ legend { font-weight: 650; padding: 0 6px; }
 .owner-dialog::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 4px;
   background: var(--line-strong); margin: 0 auto 14px; }
 .owner-dialog h2 { font-size: 22px; margin-bottom: 10px; }
+.update-dialog > p { margin: 0 0 18px; }
+.update-confirm { display: grid; gap: 16px; }
+.update-confirm label { margin: 0; }
+.update-package-hash { overflow-wrap: anywhere; }
+.update-dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
+@media (max-width: 719px) {
+  .owner-dialog.update-dialog { width: calc(100% - 24px);
+    inset-block-end: 10px; border-radius: 18px; padding-inline: 16px; }
+  .update-dialog-actions > button { flex: 1 1 115px; }
+}
 @media (min-width: 720px) {
   .owner-dialog { inset: 0; margin: auto; height: fit-content; border-radius: var(--r-lg); padding: 24px; }
   .owner-dialog::before { display: none; }

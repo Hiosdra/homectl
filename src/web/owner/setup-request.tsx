@@ -9,6 +9,7 @@ import type { PendingOperation } from "./api";
 import { Field } from "./ui";
 
 export const SETUP_KIND_LABEL: Record<string, string> = {
+  update: "Install a homectl update",
   "create-key": "Create an SSH key in the vault",
   "ai-helper": "Connect the AI helper",
   "sudo-grant": "Apply managed sudo rules",
@@ -56,6 +57,8 @@ export function setupTitle(operation: PendingOperation): string {
   if (!setup) return "";
   const input = setup.input;
   switch (setup.kind) {
+    case "update":
+      return `Install homectl ${input.version}?`;
     case "ai-helper":
       return "Connect the AI helper?";
     case "sudo-grant":
@@ -86,6 +89,8 @@ export function setupBodyText(operation: PendingOperation): string {
   const setup = operation.setup;
   if (!setup) return "";
   switch (setup.kind) {
+    case "update":
+      return "Homectl verifies the signed package before it restarts the Windows service.";
     case "sudo-grant":
       return "Review the live sudoers diff before you approve. Homectl validates the rules on the machine and checks the installed file.";
     case "ai-helper":
@@ -216,6 +221,20 @@ export function SetupRequestBody({
   return (
     <div className="stack">
       <p className="small">{setupBodyText(operation)}</p>
+      {operation.setup?.kind === "update" ? (
+        <dl className="details">
+          <dt>Package source</dt>
+          <dd>
+            {operation.setup.input.source === "local"
+              ? "Local update inbox"
+              : "GitHub Releases"}
+          </dd>
+          <dt>Manifest SHA-256</dt>
+          <dd className="mono update-package-hash">
+            {operation.setup.input.manifestSha256}
+          </dd>
+        </dl>
+      ) : null}
       {operation.setup?.kind === "ai-helper" ? (
         <dl className="details">
           <dt>Provider</dt>

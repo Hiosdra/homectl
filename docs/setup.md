@@ -55,6 +55,8 @@ Setup then links the skills from `skills/` instead of copying them, so edits tak
 
 The owner panel can update a Windows x64 release build. Applying asks for the owner password and verifies the signature and archive for the exact offered version. For a hardened Windows service, one administrator installation enables the service host to activate updates without further UAC prompts. It stages the verified executable under broker custody and restarts the broker process under the existing service account. If the new process fails to start and report readiness, the service host starts the previous executable. A manual administrator installation can replace the bootstrap executable.
 
+An assistant can submit `setup_update` with the exact `version`, `source` (`github` or `local`), and the SHA-256 of `manifest.json`. GitHub accepts versioned releases and prereleases from the homectl repository. For a local update, put `manifest.json`, `manifest.json.sig`, and `homectl-<version>-windows-x64.zip` in `%PUBLIC%\Documents\homectl-updates\<version>` on the broker PC. The manifest must be signed with a key trusted by the running build. The request always waits in **Needs you** for the owner's password. The broker checks the approved manifest digest, signature and archive before staging it. A prerelease must advance the running version, and a stable version outranks its prereleases.
+
 Other Windows x64 release installs stage the new version beside the running one for the next start. Source checkouts use `home-ctl update`. Containers and package-managed installs update through their existing installation method. The panel shows when this update path is unavailable.
 
 ### What `setup` does

@@ -1,8 +1,5 @@
-// Agent setup requests through the broker (0.3 acceptance): each kind is submitted,
-// queued for the owner, approved and executed against a stub setup port. Nothing
-// reaches a real machine or an AI provider. Refusals are checked too: the agent
-// cannot supply a password or a fingerprint confirmation, the policy, rules and
-// "remember" cannot approve, and hosts outside the grant are refused.
+// Agent setup requests queue for the owner and execute through a stub setup port.
+// Tests enforce the owner-only boundary and client grants.
 import {
   afterEach,
   beforeEach,
@@ -159,6 +156,24 @@ afterEach(async () => {
 });
 
 describe("each request kind: submit, queue, approve, execute", () => {
+  test("an exact prerelease update waits for the owner's password", async () => {
+    const broker = await makeBroker({ ...setupPort, supportsUpdate: true });
+    const input = {
+      version: "0.4.7-rc.1",
+      source: "local" as const,
+      manifestSha256: "a".repeat(64),
+    };
+    const view = await broker.setupRequest(agent, "update", input);
+    expect(view.state).toBe("awaiting-approval");
+    await expect(approve(broker, view.id)).rejects.toThrow(
+      "confirm your identity",
+    );
+    expect(runs).toHaveLength(0);
+    await approve(broker, view.id, { password: true });
+    expect(runs[0]?.input).toEqual(input);
+    expect(evaluations).toBe(0);
+  });
+
   test("scan needs no password and runs once approved", async () => {
     const broker = await makeBroker();
     const view = await broker.setupRequest(agent, "scan", {

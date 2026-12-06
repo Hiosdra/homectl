@@ -178,6 +178,7 @@ test("tools/list offers the catalogue with closed schemas, and notifications get
     "secret_use",
     "setup_status",
     "setup_machines",
+    "setup_update",
     "setup_scan",
     "setup_probe",
     "setup_create_key",

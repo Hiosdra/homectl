@@ -3,6 +3,8 @@
 // API for the latest release and compares it with this build. The request carries no user
 // data. The answer is cached for a day, and a failed check is reported in the status
 // instead of thrown.
+import { compareVersions, UPDATE_VERSION } from "./release-trust";
+
 export const RELEASE_API =
   "https://api.github.com/repos/Hiosdra/homectl/releases/latest";
 
@@ -29,6 +31,10 @@ export function parseVersion(
 
 // True when `latest` is a newer release than `current`. Unparseable versions are never newer.
 export function isNewer(latest: string, current: string): boolean {
+  const left = latest.trim().replace(/^v/, "");
+  const right = current.trim().replace(/^v/, "");
+  if (UPDATE_VERSION.test(left) && UPDATE_VERSION.test(right))
+    return compareVersions(left, right) > 0;
   const a = parseVersion(latest);
   const b = parseVersion(current);
   if (!a || !b) return false;
