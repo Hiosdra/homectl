@@ -163,6 +163,41 @@ describe("UniFi through the broker", () => {
     });
   });
 
+  test("a fixed IP for a UUID client is sent only after approval", async () => {
+    const broker = await makeBroker();
+    const path = "rest/user/5ae068c8-bd74-4a2d-8391-ace1cfcc25d8";
+    const body = {
+      use_fixedip: true,
+      fixed_ip: "192.0.2.42",
+      network_id: "a0abdc1f-aa83-44c9-a64f-ce28ac73994f",
+    };
+    const view = (await unifi(broker, {
+      method: "PUT",
+      path,
+      body,
+    })) as { id: string; state: string; fingerprint: string };
+    expect(view.state).toBe("awaiting-approval");
+    expect(fake.calls).toEqual([]);
+
+    const decision = {
+      operationId: view.id,
+      fingerprint: view.fingerprint,
+      decision: "approve-once",
+      surface: "panel",
+    } as const;
+    await expect(broker.decide({ ...decision, stepUp: false })).rejects.toThrow(
+      "confirm your identity",
+    );
+    expect(fake.calls).toEqual([]);
+    await broker.decide({ ...decision, stepUp: true });
+    await broker.settled();
+
+    expect((await broker.status(agent, view.id)).state).toBe("succeeded");
+    expect(fake.calls.filter((call) => call.method === "PUT")).toMatchObject([
+      { path: `/proxy/network/api/s/default/${path}`, body },
+    ]);
+  });
+
   test("a network change needs the owner's password and cannot be remembered", async () => {
     const broker = await makeBroker();
     const view = (await unifi(broker, {

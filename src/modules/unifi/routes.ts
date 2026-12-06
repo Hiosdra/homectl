@@ -15,6 +15,9 @@ export interface UnifiRequest {
 }
 
 const ID = "[0-9a-f]{24}";
+const CLIENT_PATH = new RegExp(
+  `^rest/user/(?:${ID}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$`,
+);
 const MAC = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
 const BODY_LIMIT = 64 * 1024;
 
@@ -204,10 +207,7 @@ function config(request: UnifiRequest): Shape | undefined {
     };
   }
   // A known client's name or fixed IP.
-  if (
-    request.method === "PUT" &&
-    new RegExp(`^rest/user/${ID}$`).test(request.path)
-  ) {
+  if (request.method === "PUT" && CLIENT_PATH.test(request.path)) {
     if (request.body === undefined) refuse("This change needs a body");
     return {
       impact: `Change known client ${request.path.slice(10)}`,
