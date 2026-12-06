@@ -138,6 +138,7 @@ export interface SetupRun {
 // approved request and nothing else.
 export interface SetupPort {
   supportsSudoGrant?: boolean;
+  supportsUpdate?: boolean;
   lastScan(address: string, port: number): Promise<ScanRecord | undefined>;
   keyReady(name: string): Promise<boolean>;
   run(request: SetupRun): Promise<ProcessResult>;

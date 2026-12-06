@@ -88,6 +88,7 @@ jobs:
 
       # nfpm is pinned and its archive is checked against the official checksum before use.
       - name: Install nfpm 2.49.0
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') || !contains(github.ref_name, '-') }}
         run: |
           curl -sSfL -o nfpm.tar.gz https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_x86_64.tar.gz
           echo "2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7  nfpm.tar.gz" | sha256sum -c -
@@ -95,10 +96,12 @@ jobs:
           sudo install -m 0755 nfpm /usr/local/bin/nfpm
           nfpm --version
 
-      - run: bun scripts/build-packages.ts
-      - run: bun scripts/render-packaging.ts
-      - name: Install the Linux packages in clean containers
-        run: sh scripts/smoke-packages.sh dist
+      - name: Build and verify package-manager artifacts
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') || !contains(github.ref_name, '-') }}
+        run: |
+          bun scripts/build-packages.ts
+          bun scripts/render-packaging.ts
+          sh scripts/smoke-packages.sh dist
 
       - name: Smoke-test the linux-x64 executable
         run: |
@@ -162,8 +165,12 @@ jobs:
         # No checkout in this job, so gh needs the repository named explicitly.
         # Named files only: dist/packaging is a folder and gh release create takes files.
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            dist/*.tar.gz dist/*.zip dist/*.deb dist/*.rpm dist/*.apk dist/*.pkg.tar.zst dist/SHA256SUMS \
-            dist/manifest.json dist/manifest.json.sig dist/sbom.spdx.json \
-            dist/packaging/homectl.rb dist/packaging/winget/*.yaml \
+          flags=()
+          assets=(dist/*.tar.gz dist/*.zip dist/SHA256SUMS dist/manifest.json dist/manifest.json.sig dist/sbom.spdx.json)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            flags+=(--prerelease --latest=false)
+          else
+            assets+=(dist/*.deb dist/*.rpm dist/*.apk dist/*.pkg.tar.zst dist/packaging/homectl.rb dist/packaging/winget/*.yaml)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" --title "homectl ${GITHUB_REF_NAME}" --generate-notes

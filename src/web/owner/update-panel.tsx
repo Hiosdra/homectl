@@ -145,31 +145,48 @@ export function UpdatePanel({
       {confirming && offered !== undefined ? (
         <Dialog
           title={`Update to ${offered}?`}
-          onClose={() => setConfirming(false)}
+          className="update-dialog"
+          onClose={() => {
+            setConfirming(false);
+            setPassword("");
+          }}
         >
           <p>
             Owner confirmation is required. The broker checks the signature
             before it installs {offered}.
           </p>
-          <PasswordStep
-            value={password}
-            onChange={setPassword}
-            hint="required to update"
-          />
-          {error ? <Notice tone="bad">{error}</Notice> : null}
-          <div className="row">
-            <button
-              type="button"
-              className="primary"
-              disabled={!password || working}
-              onClick={() => void apply(offered)}
-            >
-              Update homectl
-            </button>
-            <button type="button" onClick={() => setConfirming(false)}>
-              Cancel
-            </button>
-          </div>
+          <form
+            className="update-confirm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (password && !working) void apply(offered);
+            }}
+          >
+            <PasswordStep
+              value={password}
+              onChange={setPassword}
+              hint="required to update"
+            />
+            {error ? <Notice tone="bad">{error}</Notice> : null}
+            <div className="update-dialog-actions">
+              <button
+                type="submit"
+                className="primary"
+                disabled={!password || working}
+              >
+                Update homectl
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPassword("");
+                  setConfirming(false);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         </Dialog>
       ) : null}
     </section>
