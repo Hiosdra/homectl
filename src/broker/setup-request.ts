@@ -25,6 +25,7 @@ import {
 import { normalizeModel } from "./reviewer-settings";
 import { isRecentScan } from "./scan-records";
 import { parseApprovalWait } from "./approval-wait";
+import { parseUpdateCandidate, type UpdateCandidate } from "./update-candidate";
 import type { OperationBase } from "./submit";
 import type {
   BrokerOperation,
@@ -44,6 +45,7 @@ export const SETUP_REQUESTS = [
   "create-key",
   "ai-helper",
   "sudo-grant",
+  "update",
 ] as const;
 export type SetupRequestKind = (typeof SETUP_REQUESTS)[number];
 
@@ -62,6 +64,13 @@ export interface SetupRequestSpec {
 }
 
 export const SETUP_SPECS: Record<SetupRequestKind, SetupRequestSpec> = {
+  update: {
+    label: "Install a homectl update",
+    risk: "R4",
+    password: true,
+    classification: "mutation",
+    area: "Updates",
+  },
   scan: {
     label: "Look for a machine's SSH key",
     risk: "R1",
@@ -140,6 +149,7 @@ export const REQUESTABLE_PRESETS = ["conservative", "routine", "delegated"];
 // The fields each request accepts. Anything else is refused by name, so a typed
 // fingerprint, a password or a key cannot ride along.
 const FIELDS: Record<SetupRequestKind, readonly string[]> = {
+  update: ["version", "source", "manifestSha256", "narrative"],
   scan: ["address", "port", "narrative"],
   probe: ["name", "narrative"],
   enroll: ["name", "address", "port", "user", "access", "narrative"],
@@ -174,6 +184,9 @@ export interface SetupInput {
   model?: string;
   endpoint?: string;
   keyRequired?: boolean;
+  version?: UpdateCandidate["version"];
+  source?: UpdateCandidate["source"];
+  manifestSha256?: UpdateCandidate["manifestSha256"];
 }
 
 export function validateSetupInput(
@@ -186,7 +199,7 @@ export function validateSetupInput(
   for (const key of Object.keys(input))
     if (!FIELDS[kind].includes(key))
       throw new HomectlError(2, `Unknown field: ${key}`);
-  const out: SetupInput = {};
+  const out: SetupInput = kind === "update" ? parseUpdateCandidate(input) : {};
   if (kind === "ai-helper") {
     if (!isAiProvider(input.provider))
       throw new HomectlError(2, `Choose ${PROVIDER_LIST}`);
@@ -224,6 +237,7 @@ export function validateSetupInput(
     out.narrative = input.narrative;
   }
   const required: Record<SetupRequestKind, (keyof SetupInput)[]> = {
+    update: ["version", "source", "manifestSha256"],
     scan: ["address"],
     probe: ["name"],
     enroll: ["name", "address", "user", "access"],
@@ -314,6 +328,11 @@ export async function planSetupRequest(
     );
   const input = validateSetupInput(kind, raw);
   if (!hasScope(client, "plan:create")) throw new HomectlError(3, NOT_GRANTED);
+  if (kind === "update" && !port.supportsUpdate)
+    throw new HomectlError(
+      5,
+      "Agent updates require a Windows x64 service with self-update enabled",
+    );
   const spec = SETUP_SPECS[kind];
   let machine: Machine | undefined;
   if (
@@ -380,7 +399,9 @@ export async function planSetupRequest(
     base: {
       client: client.id,
       host,
-      argv: ["homectl", "setup", kind, name].filter((part) => part !== ""),
+      argv: ["homectl", "setup", kind, input.version ?? name].filter(
+        (part) => part !== "",
+      ),
       impact: spec.label,
       classification: spec.classification,
       sudo: false,

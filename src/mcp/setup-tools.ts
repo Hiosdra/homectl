@@ -67,6 +67,20 @@ function request(
 
 export const SETUP_REQUEST_TOOLS: readonly ToolDefinition[] = [
   request(
+    "setup_update",
+    "update",
+    "Request installation of an exact, signed homectl version on the Windows broker. Use github for a published release or prerelease, or local for a signed bundle in the broker's shared update inbox. Supply the SHA-256 of the release manifest. Approval requires the owner password.",
+    {
+      version: {
+        type: "string",
+        description: "Exact version, for example 0.4.7-rc.1",
+      },
+      source: { type: "string", enum: ["github", "local"] },
+      manifestSha256: { type: "string", pattern: "^[0-9a-f]{64}$" },
+    },
+    ["version", "source", "manifestSha256"],
+  ),
+  request(
     "setup_scan",
     "scan",
     "Ask the owner to look at a new address and show the SSH key it presents, so they can compare it with a trusted source. Nothing contacts the address until the owner approves. Looking pins and trusts nothing. An approved scan is what setup_enroll needs for the same address, for 30 minutes.",

@@ -8,7 +8,7 @@ import type { UpdateApplied } from "../update-apply";
 export const WINDOWS_UPDATE_EXIT = 75;
 
 const SHA256 = /^[a-f0-9]{64}$/;
-const VERSION = /^(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}$/;
+import { UPDATE_VERSION } from "../release-trust";
 const READY_FILE = /^ready-[a-f0-9]{32}$/;
 
 // The admin-installed service host binds its update slots to the hash of
@@ -37,11 +37,13 @@ export async function stageWindowsServiceRelease(
   version: string,
   executable: string,
 ): Promise<UpdateApplied> {
-  if (!VERSION.test(version))
+  if (version.length > 80 || !UPDATE_VERSION.test(version))
     throw new HomectlError(2, "Invalid Windows service update version");
 
   const id = randomUUID();
-  const slot = `${version}-${id}`;
+  // Installed service hosts recognize a numeric slot prefix. The executable
+  // and signed manifest preserve the full version, including a prerelease suffix.
+  const slot = `${version.split("-")[0]}-${id}`;
   const versions = join(root, "versions");
   await mkdir(versions, { recursive: true });
   const destination = join(versions, slot);
