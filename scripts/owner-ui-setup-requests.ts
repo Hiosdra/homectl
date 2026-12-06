@@ -245,7 +245,7 @@ async function pass(
     await page.goto(`${panelOrigin}/`);
     await openRequest(
       page,
-      "Change the AI permission setting to AI decides more",
+      "Change the AI permission setting to AI rarely asks",
     );
     await expect(
       page.getByText("Changes permissions", { exact: true }).first(),
@@ -262,7 +262,7 @@ async function pass(
     const after = await statusOf(preset.id);
     expect(after.state).toBe("succeeded");
     expect(after.result?.stdout).toBe(
-      "The AI permission setting is now AI decides more.",
+      "The AI permission setting is now AI rarely asks.",
     );
     // The agent reads back plain sentences only: no address, no key.
     const everything =

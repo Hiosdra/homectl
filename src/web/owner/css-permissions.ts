@@ -5,11 +5,60 @@
 export const PERMISSIONS_CSS = `
 .section-lead { margin: -4px 0 12px; }
 .permission-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  align-items: start; gap: 14px; margin-bottom: 18px; }
+  align-items: stretch; gap: 14px; margin-bottom: 18px; }
 .permission-controls > section { margin: 0; min-width: 0; }
+.approval-mode { container-type: inline-size; }
 .approval-mode fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.approval-mode .radio-group { margin: 0; gap: 8px; }
-.approval-mode .radio-row { padding: 10px 12px; }
+.approval-scale { position: relative; isolation: isolate; display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.approval-scale::before { content: ""; position: absolute; z-index: -1;
+  inset-block-start: 20px; inset-inline: 16.6667%; border-block-start: 2px solid var(--line-strong); }
+.approval-stop { display: grid; justify-items: center; align-content: start; gap: 7px;
+  min-block-size: var(--touch); min-inline-size: 0; margin: 0; padding: 10px 6px;
+  text-align: center; font-size: 13px; font-weight: 650; color: var(--ink-2);
+  border-radius: var(--r); cursor: pointer; }
+.approval-stop:hover { color: var(--ink); }
+.approval-stop:has(input:checked) { color: var(--accent); }
+.approval-stop:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.approval-stop input { inline-size: 21px; block-size: 21px; margin: 0;
+  accent-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 4px var(--surface);
+  border-radius: 50%; cursor: inherit; }
+.approval-explanation { padding: 12px 14px; border-inline-start: 2px solid var(--accent);
+  border-radius: 0 var(--r) var(--r) 0; background: var(--surface-2); margin-bottom: 10px; }
+.helper-health { display: flex; flex-direction: column; gap: 8px; }
+.health-status { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: 14px; }
+.health-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--line-strong);
+  transform: translateY(-1px); }
+.health-status.good .health-dot { background: var(--ok); }
+.health-status.warn .health-dot { background: var(--warn); }
+.health-status.bad .health-dot { background: var(--bad); }
+.health-status.bad { color: var(--bad); font-weight: 600; }
+.health-bar { display: block; width: 100%; height: 8px; border-radius: var(--r-pill); overflow: hidden;
+  background: var(--surface-2); }
+.health-bar rect { stroke: var(--surface); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.health-bar .good { fill: var(--ok); }
+.health-bar .bad { fill: var(--bad); }
+.health-bar .info { fill: var(--accent); }
+.health-bar .warn { fill: var(--warn); }
+.health-legend > .good::before { background: var(--ok); }
+.health-legend > .bad::before { background: var(--bad); }
+.health-legend > .info::before { background: var(--accent); }
+.health-legend > .warn::before { background: var(--warn); }
+.health-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px;
+  font-size: 13px; color: var(--ink-2); }
+.health-legend > li { display: flex; align-items: center; gap: 6px; }
+.health-legend > li::before { content: ""; width: 8px; height: 8px; border-radius: 2px; }
+.health-legend strong { color: var(--ink); }
+.helper-health > p.small { margin: 0; }
+.approval-explanation p { margin: 3px 0 0; color: var(--ink-2); font-size: 14px; }
+.approval-mode > p.small { margin: 0; }
+@container (max-width: 330px) {
+  .approval-scale { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(var(--touch), auto); }
+  .approval-scale::before { inset-block: calc(var(--touch) / 2);
+    inset-inline: 20px auto; border-block-start: 0; border-inline-start: 2px solid var(--line-strong); }
+  .approval-stop { grid-template-columns: auto minmax(0, 1fr); align-items: center;
+    align-content: center; justify-items: start; text-align: start; gap: 12px; padding: 8px 10px; }
+}
 
 .grouped { list-style: none; margin: 8px 0 0; padding: 0; border: 1px solid var(--line);
   border-radius: var(--r); background: var(--surface); overflow: hidden; }

@@ -21,7 +21,7 @@ const PRESETS: Record<
   // rule covers, within routine authority (R1-R2, inspect or mutation only).
   // Before this was mode "rules", which never consulted the helper.
   routine: { mode: "auto", authority: "routine" },
-  // "AI decides more": the helper is consulted, up to delegated authority
+  // "AI rarely asks": the helper is consulted, up to delegated authority
   // (still never above R2; R3, R4 and human-only actions stay with the owner).
   delegated: { mode: "auto", authority: "delegated" },
 };

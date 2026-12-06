@@ -115,7 +115,7 @@ export const SETUP_REQUEST_TOOLS: readonly ToolDefinition[] = [
   request(
     "setup_preset",
     "preset",
-    "Propose a permission setting for AI requests: conservative (ask me first), routine (AI helps with small fixes) or delegated (AI decides more). The owner approves with their password.",
+    "Propose a permission setting for AI requests: conservative (ask me first), routine (AI helps with small fixes) or delegated (AI rarely asks). The owner approves with their password.",
     {
       preset: {
         type: "string",

@@ -27,3 +27,5 @@ Dockerfile
 **/*.session
 **/*.log
 **/*.png
+!assets/homectl-192.png
+!assets/homectl-512.png

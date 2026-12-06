@@ -36,6 +36,23 @@ smoke() {
   if [ "$ok" = 0 ] && [ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]; then
     ok=1
   fi
+  if [ "$ok" = 0 ] && [ "$label" = default ] && ! docker exec "$name" bun -e '
+    const assets = {
+      "/manifest.webmanifest": "application/manifest+json",
+      "/owner-worker.js": "text/javascript",
+      "/app-192.png": "image/png",
+      "/app-512.png": "image/png",
+    };
+    for (const [path, type] of Object.entries(assets)) {
+      const response = await fetch("http://127.0.0.1:7451" + path);
+      if (!response.ok || !response.headers.get("content-type")?.startsWith(type)) {
+        throw new Error("PWA asset failed: " + path + " (HTTP " + response.status + ")");
+      }
+      await response.body?.cancel();
+    }
+  '; then
+    ok=1
+  fi
   docker logs "$name" 2>&1 | tail -20
   docker rm -f "$name" >/dev/null
   docker volume rm "$name" >/dev/null

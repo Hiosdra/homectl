@@ -310,3 +310,31 @@ test("loopback starts without a warning", async () => {
   expect(panel.origin).toBe(`http://127.0.0.1:${port}`);
   expect(warn).not.toHaveBeenCalled();
 });
+
+test("an HTTPS reverse proxy can serve the panel over a loopback upstream", async () => {
+  const port = freePort();
+  const upstream = `http://127.0.0.1:${port}`;
+  const origin = "https://homectl.example.test";
+  const host = new URL(origin).host;
+  const panel = await startOwnerPanel({
+    inventoryPath: join(dir, "inventory.yaml"),
+    port,
+    origin,
+  });
+  closers.push(() => panel.stop());
+  expect(panel.hostname).toBe("127.0.0.1");
+  expect(panel.origin).toBe(origin);
+  expect(
+    (await fetch(`${upstream}/manifest.webmanifest`, { headers: { host } }))
+      .status,
+  ).toBe(200);
+  expect((await fetch(`${upstream}/`)).status).toBe(403);
+  const login = (origin: string) =>
+    fetch(`${upstream}/v1/owner/login`, {
+      method: "POST",
+      headers: { host, origin, "content-type": "application/json" },
+      body: "{}",
+    });
+  expect((await login(upstream)).status).toBe(403);
+  expect((await login(origin)).status).toBe(503);
+});

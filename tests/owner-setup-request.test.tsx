@@ -77,7 +77,7 @@ describe("setup requests: titles and body text", () => {
           setup: { kind: "preset", input: { preset: "delegated" } },
         }),
       ),
-    ).toBe("Change the AI permission setting to AI decides more?");
+    ).toBe("Change the AI permission setting to AI rarely asks?");
     expect(
       setupTitle(
         pending({ setup: { kind: "remove", input: { name: "nas" } } }),

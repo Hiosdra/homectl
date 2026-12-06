@@ -118,7 +118,7 @@ Presets set only the mode and reviewer authority. Rules and budgets stay as they
 | ------------------------------------------------ | -------------- | ------- | ------------------------------- |
 | "Ask me first" (used when no policy file exists) | `conservative` | `rules` | `recommend` (the owner decides) |
 | "AI helps with small fixes"                      | `routine`      | `auto`  | `routine`                       |
-| "AI decides more"                                | `delegated`    | `auto`  | `delegated`                     |
+| "AI rarely asks"                                 | `delegated`    | `auto`  | `delegated`                     |
 
 Until 0.3.0 the "AI helps with small fixes" preset used `rules` mode, so the AI helper was never consulted. It now uses `auto`, so the helper is consulted for requests no rule covers, but only once an AI helper is configured (`reviewer.provider`); without one, requests still wait for you.
 

@@ -69,13 +69,24 @@ describe("home-ctl start: panel address", () => {
     ).rejects.toThrow("needs a port");
   });
 
-  test("a LAN or https origin needs HOMECTL_PANEL_LISTEN too", async () => {
+  test("a plain remote HTTP origin needs HOMECTL_PANEL_LISTEN too", async () => {
     await expect(
       planPanel(
-        { HOMECTL_PANEL_ORIGIN: "https://homectl.lan.example.test" },
+        { HOMECTL_PANEL_ORIGIN: "http://homectl.lan.example.test" },
         busy(),
       ),
     ).rejects.toThrow("HOMECTL_PANEL_LISTEN must also be set");
+  });
+
+  test("a private HTTPS proxy can use the default loopback listener", async () => {
+    const origin = "https://homectl.example.test";
+    expect(await planPanel({ HOMECTL_PANEL_ORIGIN: origin }, busy())).toEqual({
+      port: 7451,
+      origin,
+    });
+    await expect(
+      planPanel({ HOMECTL_PANEL_ORIGIN: `${origin}/owner` }, busy()),
+    ).rejects.toThrow("an origin only");
   });
 
   test("a LAN origin with HOMECTL_PANEL_LISTEN keeps the exact origin", async () => {

@@ -1,6 +1,8 @@
 // Daemon assembly: migrate the workspace, load keys and registries, start the
 // engine and the API, publish the endpoint. The daemon is the only process
 // that touches credentials and executes commands for agents.
+import { acceptsOwnerPush, OwnerPushRoutes } from "./owner-push";
+import { ReviewerHealth } from "./reviewer-health";
 import { randomUUID } from "node:crypto";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -261,7 +263,15 @@ export async function startDaemon(config: DaemonConfig) {
   // The reviewer is built from the Auto Mode settings on every evaluation;
   // it is consulted only in Auto mode, after the owner's rules.
   const reviewerSettingsPath = join(config.state, "reviewer.json");
+  // Push is set up below, once the panel origin is known.
+  let push: OwnerPushRoutes | undefined;
+  const reviewerHealth = new ReviewerHealth({
+    path: join(config.state, "reviewer-health.json"),
+    now,
+    onFailing: () => push?.alertReviewerFailing(),
+  });
   const authz = new AuthzPolicy({
+    observe: (decision) => reviewerHealth.observe(decision),
     path: join(config.state, "policy.json"),
     now,
     reviewer: async () => {
@@ -360,6 +370,10 @@ export async function startDaemon(config: DaemonConfig) {
         workspaceServer: config.workspace?.server !== undefined,
       }),
   });
+  push =
+    config.panelOrigin && acceptsOwnerPush(config.panelOrigin)
+      ? new OwnerPushRoutes(config.state, config.panelOrigin)
+      : undefined;
   const running = startBrokerServer({
     broker,
     clients: registry,
@@ -371,6 +385,7 @@ export async function startDaemon(config: DaemonConfig) {
       secrets,
       policyRoutes,
       settingsRoutes,
+      ...(push ? [push] : []),
       new UpdateRoutes({
         events,
         facts: {
@@ -391,6 +406,7 @@ export async function startDaemon(config: DaemonConfig) {
         events,
       }),
       aiHelperRoutes,
+      reviewerHealth,
       mcpHttpRoute({ broker, secrets, setup: setupRoutes }),
       new HostKeyRoutes(
         inventory,
@@ -418,6 +434,7 @@ export async function startDaemon(config: DaemonConfig) {
     events: log,
     onAgentSeen: (id) => seen.note(id),
   });
+  const stopPush = push && log.subscribe((event) => push.observe(event));
   const endpoint: Endpoint = {
     v: 1,
     mode: config.mode,
@@ -442,6 +459,7 @@ export async function startDaemon(config: DaemonConfig) {
     vault,
     async stop() {
       running.stop();
+      stopPush?.();
       await workspace.stop();
       await broker.settled();
       // Without a vault the session agent is the owner's legacy one: leave it.

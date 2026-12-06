@@ -7,8 +7,7 @@ import type { AutoModeName, ReviewerAuthority } from "./auto-mode-api";
 
 export type PresetId = "conservative" | "routine" | "delegated";
 
-// The three choices the owner sees, each with its consequence in one line. The
-// labels are the words on the cards; the presets are the broker's own settings.
+// Display labels for the broker's existing presets.
 export const PRESETS: { id: PresetId; label: string; detail: string }[] = [
   {
     id: "conservative",
@@ -23,9 +22,9 @@ export const PRESETS: { id: PresetId; label: string; detail: string }[] = [
   },
   {
     id: "delegated",
-    label: "AI decides more",
+    label: "AI rarely asks",
     detail:
-      "AI can decide a wider range of requests within the same risk limit.",
+      "AI can approve or deny low-risk requests it can assess. Risky, unclear or admin requests still ask you.",
   },
 ];
 

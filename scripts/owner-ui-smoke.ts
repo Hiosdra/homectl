@@ -302,8 +302,8 @@ try {
   await runOwnerExtensionScenarios(harness);
   // Remembered rules, the attention inbox, the stream dropping and returning.
   await runOwnerFlowScenarios(harness);
-  // AI helper onboarding: opens on an AI choice, Cancel keeps the setting, the
-  // model list and test run against a local stub provider. Runs after the flows
+  // AI helper onboarding: opening it from the selected level, canceling, and
+  // testing the connection with a local stub provider. Runs after the flows
   // because it leaves the helper ready.
   await runOnboardingScenarios(harness);
   // Design: information architecture, accessible names and headings, one-tap

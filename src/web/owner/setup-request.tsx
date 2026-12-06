@@ -36,7 +36,7 @@ export function approvalWaitLabel(ms: number | undefined): string {
 const PRESET_LABEL: Record<string, string> = {
   conservative: "Ask me first",
   routine: "AI helps with small fixes",
-  delegated: "AI decides more",
+  delegated: "AI rarely asks",
 };
 
 const ACCESS_LABEL: Record<string, string> = {

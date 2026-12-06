@@ -1,4 +1,5 @@
 // Owner panel session and live data. Decisions use the same-origin broker proxy.
+import { startOwnerWorker, supportsPush } from "./push-api";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AgentsScreen } from "./agents";
@@ -484,6 +485,7 @@ function App() {
   );
 }
 
+if (supportsPush()) void startOwnerWorker().catch(() => undefined);
 applyTheme(readTheme());
 const root = document.getElementById("root");
 if (root) createRoot(root).render(<App />);

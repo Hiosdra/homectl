@@ -13,6 +13,7 @@ import {
 } from "../src/authz";
 import { NonceLedger } from "../src/approvals/ledger";
 import { AuthzPolicy } from "../src/broker/authz-policy";
+import { reviewerResult } from "../src/broker/reviewer-health";
 import { Broker } from "../src/broker/engine";
 import { BrokerStore } from "../src/broker/store";
 import type { EventsPort, ExecutorPort } from "../src/broker/types";
@@ -21,6 +22,7 @@ import type { ClientIdentity } from "../src/control/types";
 import {
   type ActionRequest,
   OWNER,
+  type PolicyDecision,
   type PolicyMode,
   type ReviewerAuthority,
   type Rule,
@@ -78,6 +80,7 @@ async function harness(options: {
   answer?: Answer;
   rules?: Rule[];
   timeoutMs?: number;
+  observe?: (decision: PolicyDecision) => void;
 }): Promise<Harness> {
   const calls: ReviewerInput[] = [];
   const answer = options.answer ?? allow;
@@ -93,6 +96,7 @@ async function harness(options: {
     now,
     reviewer: async () => reviewer,
     reviewerTimeoutMs: options.timeoutMs ?? 2000,
+    ...(options.observe ? { observe: options.observe } : {}),
   });
   const base = defaultPolicy("routine", clock);
   await policy.save({
@@ -179,6 +183,28 @@ describe("reviewer verdicts through the broker", () => {
     expect(op?.decision.source).toBe("default");
     expect(op?.decision.modelCalls).toBe(1);
     expect(executed).toEqual([]);
+  });
+
+  test("AI helper health counts an answer", async () => {
+    const seen: (string | undefined)[] = [];
+    const h = await harness({
+      authority: "routine",
+      observe: (d) => seen.push(reviewerResult(d)),
+    });
+    await h.broker.exec(agent, { host: "nas", argv: restart });
+    expect(seen.filter(Boolean)).toEqual(["allowed"]);
+  });
+
+  test("AI helper health counts a timeout as a failure", async () => {
+    const seen: (string | undefined)[] = [];
+    const h = await harness({
+      authority: "routine",
+      answer: hang,
+      timeoutMs: 50,
+      observe: (d) => seen.push(reviewerResult(d)),
+    });
+    await h.broker.exec(agent, { host: "nas", argv: restart });
+    expect(seen.filter(Boolean)).toEqual(["failed"]);
   });
 
   test("a reviewer timeout denies when the fallback is deny", async () => {

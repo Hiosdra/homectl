@@ -21,6 +21,8 @@ export const OWNER_HTML = `<!doctype html>
 <meta name="theme-color" content="#0b1017" media="(prefers-color-scheme: dark)">
 <title>homectl owner</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/app-192.png">
 <link rel="stylesheet" href="/owner.css">
 </head>
 <body>

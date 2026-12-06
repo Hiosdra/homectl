@@ -110,6 +110,10 @@ export const machineHelp: Record<string, Page> = {
             "Required by the broker: why this command and what it should show or change.",
           ],
           [
+            "--context-file PATH",
+            "Read context and purpose from a UTF-8 JSON file instead of passing them as flags.",
+          ],
+          [
             "--task ID",
             "Attach the command to an open task (task open). Needs the broker.",
           ],

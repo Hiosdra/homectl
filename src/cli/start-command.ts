@@ -9,6 +9,7 @@ import { callBroker, findEndpoint } from "../broker/client";
 import type { Endpoint } from "../broker/paths";
 import { compatPaths } from "../broker/paths";
 import { HomectlError } from "../types";
+import { panelBinding } from "../web/owner/binding";
 
 // The part of the panel address the browser opens. While setup is incomplete (no
 // completion mark in broker/setup.json), it opens the guided setup; otherwise the
@@ -56,8 +57,8 @@ export function isPortFree(port: number): Promise<boolean> {
 // and the panel are told the same origin, so sign-in works without any variable.
 //
 // Overrides: HOMECTL_OWNER_PANEL_PORT picks the port. HOMECTL_PANEL_ORIGIN names
-// the origin exactly (for an https reverse proxy you run, with HOMECTL_PANEL_LISTEN
-// set). A loopback origin must be 127.0.0.1: the panel answers only as that host.
+// the origin exactly. An HTTPS proxy can reach the default loopback listener or
+// a separately configured IP address. Plain local HTTP uses 127.0.0.1.
 export async function planPanel(
   env: Env,
   isFree: (port: number) => Promise<boolean> = isPortFree,
@@ -73,6 +74,18 @@ export async function planPanel(
         2,
         `HOMECTL_PANEL_ORIGIN must be a web address such as http://127.0.0.1:${PANEL_PORT_FIRST}`,
       );
+    }
+    if (url.protocol === "https:") {
+      const port = explicitPort
+        ? parsePort(explicitPort)
+        : await firstFree(isFree);
+      const listen = env.HOMECTL_PANEL_LISTEN?.trim();
+      const binding = panelBinding({
+        port,
+        origin,
+        ...(listen ? { listen } : {}),
+      });
+      return { port, origin: binding.origin };
     }
     if (url.hostname === "localhost")
       throw new HomectlError(

@@ -28,6 +28,8 @@ export interface AuthzPolicyOptions {
   // restart. Undefined, or a throw, means no reviewer: the owner decides.
   reviewer?: () => Promise<Reviewer | undefined>;
   reviewerTimeoutMs?: number;
+  // Sees every decision (outcome only), so the AI helper's health is tracked.
+  observe?: (decision: PolicyDecision) => Promise<void> | void;
 }
 
 // Policy files written before integration modules hold the built-in read rule
@@ -94,6 +96,7 @@ export class AuthzPolicy implements PolicyPort {
     // The reviewer's own words stay out of the engine decision; the panel
     // shows them separately as untrusted model output.
     const { reviewerReason: _ignored, ...engine } = decision;
+    void Promise.resolve(this.options.observe?.(engine)).catch(() => undefined);
     return engine;
   }
 

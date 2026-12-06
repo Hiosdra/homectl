@@ -62,7 +62,7 @@ button.primary:disabled { background: var(--surface-2); border-color: var(--line
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
 
 .notice { display: flex; gap: 10px; align-items: flex-start; border-radius: var(--r-sm); padding: 12px 14px;
-  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); margin: 0 0 14px; }
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); margin-bottom: 14px; }
 .notice .icon { width: 18px; height: 18px; margin-top: 1px; }
 .notice-body { flex: 1; min-width: 0; }
 .notice-body > * + * { margin-top: 8px; }
@@ -293,4 +293,29 @@ legend { font-weight: 650; padding: 0 6px; }
 @media (max-width: 480px) { .pair-code { font-size: clamp(24px, 9vw, 30px); letter-spacing: .06em; } }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.app-settings { container: app-settings / inline-size; }
+.app-setting {
+  display: grid; grid-template-columns: auto minmax(0, 1fr);
+  column-gap: .75rem; row-gap: .75rem; align-items: start;
+  padding-block: 1rem;
+}
+.app-setting + .app-setting { border-block-start: 1px solid var(--line); }
+.app-setting:last-child { padding-block-end: 0; }
+.app-setting-icon {
+  display: grid; place-items: center; inline-size: 2.5rem; block-size: 2.5rem;
+  border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent-soft-ink);
+}
+.app-setting-heading { display: flex; flex-wrap: wrap; gap: .3rem .6rem; align-items: center; }
+.app-setting-heading h4 { margin: 0; font-size: .9375rem; text-wrap: balance; }
+.app-setting-copy p { margin: .25rem 0 0; color: var(--ink-2); font-size: .875rem; text-wrap: pretty; }
+.app-setting-action { grid-column: 2; }
+.app-setting-action button { inline-size: 100%; min-block-size: 44px; }
+.app-setting-feedback { grid-column: 1 / -1; }
+.app-setting-feedback .notice { margin: 0; }
+@container app-settings (min-width: 36rem) {
+  .app-setting { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .app-setting-action { grid-column: 3; }
+  .app-setting-action button { inline-size: auto; }
+}
 `;
